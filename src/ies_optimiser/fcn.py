@@ -52,6 +52,8 @@ Recon_rtol = 1e-9
 Thermo_bin = _install.packaged_thermo()                         # default executable
 Thermo_timeout = 30                                             # default timeout, s
 
+SOLVER_NAMES = ('GLOP', 'CLP')
+
 
 @dataclass(frozen=True)
 class RunConfig:
@@ -75,6 +77,8 @@ class RunConfig:
             an older input's repository-relative paths were written for.
             Absolute paths are never affected. There is no fallback: a profile
             is read from where this rule places it, or the case is refused.
+        solver: OR-Tools linear backend, GLOP by default or CLP. Names are
+            stripped and converted to uppercase before validation.
 
     The fields are checked when a RunConfig is created: hours a positive
     integer, storage_closes_the_year a bool, thermo_timeout a finite positive
@@ -88,6 +92,7 @@ class RunConfig:
     thermo_bin: str = Thermo_bin
     thermo_timeout: float = Thermo_timeout
     profile_base: Optional[str] = None
+    solver: str = 'GLOP'
 
     def __post_init__(self) -> None:
 
@@ -117,6 +122,9 @@ class RunConfig:
             refuse('thermo_timeout', 'must be a finite positive number of seconds')
         path('thermo_bin', optional=False)
         path('profile_base', optional=True)
+        if not isinstance(self.solver, str) or self.solver.strip().upper() not in SOLVER_NAMES:
+            refuse('solver', 'must be one of ' + ', '.join(SOLVER_NAMES))
+        object.__setattr__(self, 'solver', self.solver.strip().upper())
 
 # Recognised run options, their meanings and admissible values are defined
 # once, by models.SolveOptions: a carbon target may be negative (net removal);
@@ -534,7 +542,8 @@ def source_state(thermo_bin=Thermo_bin):
 
 
 def provenance(json_file: Optional[str], opts: Mapping[str, Any], s: Dict[str, Any], cfg: RunConfig = RunConfig(),
-               profile_mode: Optional[str] = None, floor_origin: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+               profile_mode: Optional[str] = None, floor_origin: Optional[Dict[str, Any]] = None,
+               *, solver_version: str) -> Dict[str, Any]:
 
     """
     Identify what produced a result: the code, the inputs, the options and the
@@ -601,11 +610,11 @@ def provenance(json_file: Optional[str], opts: Mapping[str, Any], s: Dict[str, A
 
         import ortools.init.python.init as _ort
 
-        solver_version = _ort.OrToolsVersion.version_string()
+        ortools_version = _ort.OrToolsVersion.version_string()
 
     except Exception:
 
-        solver_version = 'unknown'
+        ortools_version = 'unknown'
 
     stamp = {
         'ies_optimiser_version': _install.version(),
@@ -618,8 +627,9 @@ def provenance(json_file: Optional[str], opts: Mapping[str, Any], s: Dict[str, A
         'options': dict(opts),
         'hours': cfg.hours,
         'storage_closes_the_year': cfg.storage_closes_the_year,
-        'solver': 'GLOP',
-        'ortools': solver_version,
+        'solver': cfg.solver,
+        'solver_version': solver_version,
+        'ortools': ortools_version,
         'numpy': np.__version__,
         'python': platform.python_version(),
         'platform': platform.platform(),

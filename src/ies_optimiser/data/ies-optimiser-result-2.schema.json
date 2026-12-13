@@ -2156,6 +2156,18 @@
           "title": "Solver",
           "type": "string"
         },
+        "solver_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Raw OR-Tools SolverVersion() string for the backend. Absent in older results.",
+          "title": "Solver version"
+        },
         "ortools": {
           "title": "Ortools",
           "type": "string"

@@ -220,6 +220,14 @@ def _profile_base(cfg: u.RunConfig, source: Optional[PathLike]) -> Tuple[u.RunCo
     return dataclasses.replace(cfg, profile_base=base), mode
 
 
+def _create_solver(config: u.RunConfig) -> pywraplp.Solver:
+    solver = pywraplp.Solver.CreateSolver(config.solver)
+    if solver is None:
+        raise InputError(f"solver {config.solver!r} is unavailable in this OR-Tools installation",
+                         entity='RunConfig', field='solver', code='config.invalid', layer='configuration')
+    return solver
+
+
 def validate(case: CaseLike, *, options: Optional[Mapping[str, Any]] = None,
              config: Optional[u.RunConfig] = None, source: Optional[PathLike] = None,
              thermodynamics: bool = True) -> ValidationReport:
@@ -273,6 +281,7 @@ def validate(case: CaseLike, *, options: Optional[Mapping[str, Any]] = None,
     stages['structure'] = 'passed'
     try:
         run, mode = _profile_base(cfg, source)
+        _create_solver(run)
         series, origin = u.resolve_coverage_floor(opts.get('hourly-coverage-floor'), run)
         if series is not None:
             opts = {**opts, 'hourly-coverage-floor': series}
@@ -316,8 +325,8 @@ def solve(case: CaseLike, *,
         Horizon, storage closure, thermodynamics and profile-base settings for
         this run; defaults to a year of 8,760 hours, closed storage, the
         thermodynamics executable installed with the package
-        (ies_optimiser/_bin/ies-optimiser-thermo) with a 30 s timeout, and profiles resolved
-        against the input file's directory.
+        (ies_optimiser/_bin/ies-optimiser-thermo) with a 30 s timeout, profiles resolved
+        against the input file's directory, and the GLOP solver.
     source : path, optional
         The file the case came from, recorded (with its SHA-256) in the
         result's provenance; its directory is where relative profile paths
@@ -369,7 +378,7 @@ def solve(case: CaseLike, *,
     work = formats.internal_document(model)          # private: gains solver objects below
     stat = {'time': time.time(), 'capa': 0, 'outp': 0, 'cons': 0}
 
-    glop = pywraplp.Solver.CreateSolver('GLOP')
+    glop = _create_solver(cfg)
     objective = glop.Objective()
     objective.SetMinimization()
 
@@ -400,7 +409,7 @@ def solve(case: CaseLike, *,
         objective_value = None
 
     document['provenance'] = u.provenance(None if source is None else str(source), opts, document, cfg, profile_mode,
-                                           floor_origin=origin)
+                                           floor_origin=origin, solver_version=glop.SolverVersion())
     if source is None:
         document['provenance']['input'] = '<in-memory>'
         in_memory = formats.canonical_document(document_in) if isinstance(document_in, Case) else document_in

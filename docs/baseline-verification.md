@@ -1959,3 +1959,59 @@ The existing portable-bundle commands for both storage scenarios reproduced
 solve entry point. The review packet, including raw logs and per-rule test
 evidence, is in `runs/evidence/phase-01-r1/`. The phase awaits independent
 review and owner acceptance.
+
+## 2026-12-13 — Phase 02 OR-Tools solver selection
+
+The checkout started clean at the accepted Phase 01 commit `f8c3b3c`.
+The Phase 01 run manifest verified before editing. The owner approved the
+cross-engine objective bound `1e-8 × max(1 USD, abs(Z_GLOP))` for optimal solves
+of the same LP and omitted PDLP probes. The model equations, objective, solver
+settings and GLOP regression criteria are preserved.
+
+The tested editable environment used Python 3.12.14, NumPy 2.5.5 and OR-Tools
+9.15.6755 on macOS arm64. The raw backend strings were `Glop solver v9.15.6755`
+and `Clp 1.17.10`. GLOP remains the default. Python callers can select CLP
+through `RunConfig`. Results record the selected backend, its raw banner
+and the OR-Tools version. Bundle verification checks the saved selection
+against provenance and an older bundle defaults to GLOP.
+
+All eight annual default GLOP cases, the three default GLOP synthetic cases,
+and all eight explicit GLOP cases compared `IDENTICAL` with the accepted
+Phase 01 runs. Their result payloads, including dispatch and duals, also
+matched exactly after excluding run provenance and elapsed solver time.
+All synthetic pins passed.
+
+All eight public API CLP solves were optimal and passed accounting and the
+independent checker. The matching GLOP and CLP solves used the same inputs,
+options, problem size and thermodynamic coefficients. The largest absolute
+objective difference was about USD 0.0000402 per year in base MED, or
+`6.13e-14` relative. All eight passed both the approved objective criterion
+and the Step 1 objective limit, and all capacities and cap-binding emissions
+met their existing limits. These objective comparisons use the API objective
+for each engine.
+
+The CLP dispatches and some dual series differed from GLOP. For example, in
+capped RO, CLP used about 3.59 TWh of annual battery charging versus 1.53 TWh
+with GLOP. CLP also generated more zero-variable-cost solar and reported more
+electricity surplus. Both closed the battery at 2,500 MWh and passed the
+independent energy, carbon and cost checks. These are feasible dispatch
+differences consistent with near-equal-cost optima under the tested
+formulation. Per-case and per-series differences are in the review packet.
+
+The focused suite passed 110 tests. The full development suite passed 772
+tests with the same 10 skips for the standalone `thermo/sim.bin` helper.
+Schema regeneration and mypy passed. The old portable bundle verified.
+The omitted optional `inflow_profile` defect for the two synthetic storage
+bundle commands reproduced. Direct solves supplied the synthetic comparisons.
+
+The first local wheel passed 49 isolated tests. Native inspection found that
+the host-default build required macOS 27.2 while its tag advertised 27.0.
+Rebuilding with the repository's existing Apple Silicon deployment target of
+macOS 11.0 corrected the artifact. The rebuilt wheel passed all 49 isolated
+tests and native inspection. Both solvers returned the 288 USD control
+objective from the installed wheel.
+
+The review packet is under `runs/evidence/phase-02-r1/`. It records the
+phase-only patch, exact reproducible commands, case metrics, raw evidence,
+manifests and checksums. The candidate awaits independent review and owner
+acceptance.

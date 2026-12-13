@@ -169,3 +169,14 @@ def test_results_missing_what_they_must_hold_are_refused(horizon):
         bad = copy.deepcopy(doc)
         mutate(bad)
         assert list(v.iter_errors(bad))
+
+
+def test_solver_version_serializes_and_can_be_absent_in_old_results():
+    doc = api.solve(base(), config=u.RunConfig(hours=H)).document
+    version = doc['provenance']['solver_version']
+    assert Result.model_validate_json(Result.model_validate(doc).model_dump_json()).root.provenance.solver_version == version
+    del doc['provenance']['solver_version']
+    validator('result').validate(doc)
+    assert Result.model_validate(doc).root.provenance.solver_version is None
+    doc['provenance']['solver_version'] = 1
+    assert list(validator('result').iter_errors(doc))

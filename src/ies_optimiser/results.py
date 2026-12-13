@@ -293,6 +293,8 @@ class Provenance(_Result):
     hours: StrictInt
     storage_closes_the_year: StrictBool
     solver: StrictStr
+    solver_version: Optional[StrictStr] = Field(
+        None, description='Raw OR-Tools SolverVersion() string for the backend. Absent in older results.')
     ortools: StrictStr
     numpy: StrictStr
     python: StrictStr

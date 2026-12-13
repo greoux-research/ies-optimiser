@@ -185,7 +185,7 @@ def save_bundle(case_path: str | os.PathLike[str], directory: str | os.PathLike[
         _write(staging, 'inputs/options.json', _json(provenance['options']), files)
         _write(staging, 'inputs/config.json', _json({
             'hours': cfg.hours, 'storage_closes_the_year': cfg.storage_closes_the_year,
-            'profile_base': None, 'thermo_timeout': cfg.thermo_timeout}), files)
+            'profile_base': None, 'thermo_timeout': cfg.thermo_timeout, 'solver': cfg.solver}), files)
         _write(staging, 'result.json', _json(result.document), files)
         outcome = ('non_optimal' if not result.optimal else
                    'success' if result.accounting_ok else 'accounting_failure')
@@ -245,6 +245,11 @@ def _read_bundle(directory: str | os.PathLike[str]) -> dict[str, Any]:
         raise ValueError('replay options differ from the result')
     if cfg['hours'] != provenance['hours'] or cfg['storage_closes_the_year'] != provenance['storage_closes_the_year']:
         raise ValueError('replay configuration differs from the result')
+    solver = cfg.get('solver', 'GLOP')
+    if solver not in fcn.SOLVER_NAMES or solver != provenance['solver']:
+        raise ValueError('replay solver differs from the result or is unsupported')
+    if 'solver' in cfg and not provenance.get('solver_version'):
+        raise ValueError('solver version is missing from result provenance')
     if cfg['profile_base'] is not None:
         raise ValueError('replay profile base must be the bundle case directory')
     floor = provenance.get('hourly_coverage_floor')

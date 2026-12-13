@@ -1,5 +1,6 @@
 """The portable run contract, using a short real solve."""
 
+import hashlib
 import json
 
 import pytest
@@ -21,21 +22,67 @@ def _case(tmp_path):
     return case
 
 
-def test_bundle_is_portable_and_replayable(tmp_path):
+@pytest.mark.parametrize('engine', ['GLOP', 'CLP'])
+def test_bundle_is_portable_and_replayable(tmp_path, engine):
     case = _case(tmp_path)
     directory = tmp_path / 'run'
     manifest = save_bundle(case, directory, options={'hourly-coverage-floor': 'floors.csv'},
-                           config=RunConfig(hours=24))
+                           config=RunConfig(hours=24, solver=engine))
     assert manifest['outcome'] == 'success'
     assert read_bundle(directory) == manifest
+    saved = json.loads((directory / 'inputs/config.json').read_text())
+    assert saved['solver'] == engine
     replay = api.solve(directory / 'inputs/case.json', options=json.loads(
-        (directory / 'inputs/options.json').read_text()), config=RunConfig(hours=24))
+        (directory / 'inputs/options.json').read_text()), config=RunConfig(**saved))
     original = json.loads((directory / 'result.json').read_text())
     assert replay.optimal and replay.accounting_ok
+    assert replay.document['provenance']['solver'] == original['provenance']['solver'] == engine
+    assert replay.document['provenance']['solver_version'] == original['provenance']['solver_version']
     assert replay.document['system']['cost'] == pytest.approx(original['system']['cost'])
     assert manifest['profile_references'][0]['declared'] == 'sun.csv'
     with pytest.raises(FileExistsError):
         save_bundle(case, directory, config=RunConfig(hours=24))
+
+
+def _rewrite_indexed_file(directory, relative, update):
+    path = directory / relative
+    document = json.loads(path.read_text())
+    update(document)
+    data = json.dumps(document).encode()
+    path.write_bytes(data)
+    manifest_path = directory / 'manifest.json'
+    manifest = json.loads(manifest_path.read_text())
+    manifest['files'][relative].update(sha256=hashlib.sha256(data).hexdigest(), size_bytes=len(data))
+    manifest_path.write_text(json.dumps(manifest), encoding='utf-8')
+    return manifest
+
+
+def test_old_bundle_defaults_to_glop_without_initialising_a_solver(tmp_path, monkeypatch):
+    directory = tmp_path / 'old'
+    save_bundle(_case(tmp_path), directory, config=RunConfig(hours=24))
+    _rewrite_indexed_file(directory, 'inputs/config.json', lambda cfg: cfg.pop('solver'))
+    manifest = _rewrite_indexed_file(directory, 'result.json',
+                                     lambda doc: doc['provenance'].pop('solver_version'))
+
+    def unavailable(_name):
+        pytest.fail('verifying a bundle must not initialise a solver')
+
+    monkeypatch.setattr(api.pywraplp.Solver, 'CreateSolver', unavailable)
+    assert read_bundle(directory) == manifest
+
+
+@pytest.mark.parametrize(('relative', 'update', 'message'), [
+    ('inputs/config.json', lambda cfg: cfg.update(solver='CLP'), 'replay solver differs'),
+    ('inputs/config.json', lambda cfg: cfg.update(solver='PDLP'), 'replay solver differs'),
+    ('result.json', lambda doc: doc['provenance'].update(solver='CLP'), 'replay solver differs'),
+    ('result.json', lambda doc: doc['provenance'].pop('solver_version'), 'solver version is missing'),
+])
+def test_mismatched_solver_metadata_is_refused(tmp_path, relative, update, message):
+    directory = tmp_path / 'run'
+    save_bundle(_case(tmp_path), directory, config=RunConfig(hours=24))
+    _rewrite_indexed_file(directory, relative, update)
+    with pytest.raises(ValueError, match=message):
+        read_bundle(directory)
 
 
 def test_bundle_detects_changed_bytes(tmp_path):

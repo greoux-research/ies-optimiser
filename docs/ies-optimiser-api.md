@@ -126,7 +126,7 @@ Each rule has one owner. A valid case may still be **infeasible**: that is a sol
 | `profiles` | `chk` / `fcn.as_profile` | the file exists where the rule places it, and it holds exactly 8760 finite, non-negative values, not all zero |
 | `thermodynamics` | `chk.cogeneration` | admissible coefficients from `thermo/sim.bin` (`0 < a < 1`, `b > 0`, `a*b < 1`) |
 | `options` | `models.SolveOptions` | recognised names, finite values, `non-served-power-constraint` in [0, 1] |
-| `configuration` | `api`, `cli` | flags, `profile_base` is a directory, `source=` agrees with the case path |
+| `configuration` | `RunConfig`, `api`, `cli` | flags, solver selection and availability, `profile_base` is a directory, `source=` agrees with the case path |
 
 Structure reports every problem it finds; later layers stop at the first.
 
@@ -196,7 +196,7 @@ else:
 
   Pass the path, or `source=`, so that relative profile paths can be resolved.
 - **Building a case in Python:** the models (`Case`, `Demand`, `ElectricityDemand`, `CommodityDemand`, `Generator`, `Storage`, `Process`, `SolveOptions`) accept the serialised names or descriptive Python names, such as `Generator(identifier='ocgt', fixed_cost=75182, ...)`. They are frozen, so they cannot be modified after creation.
-- **Per-run settings:** `config=ies_optimiser.RunConfig(...)` sets the horizon, storage closure, thermodynamics executable and timeout, and profile base for one run. They are checked when the `RunConfig` is created (a positive integer horizon, a real bool, a finite positive timeout, paths as strings or path-like objects); anything else raises `InputError` with code `config.invalid` and layer `configuration`.
+- **Per-run settings:** `config=ies_optimiser.RunConfig(...)` sets the horizon, storage closure, thermodynamics executable and timeout, profile base and solver for one run. They are checked when the `RunConfig` is created (a positive integer horizon, a real bool, a finite positive timeout, paths as strings or path-like objects); anything else raises `InputError` with code `config.invalid` and layer `configuration`.
 - **Side effects:**
   - Importing a module does nothing.
   - No function modifies the case it is given, including nested lists, dicts and arrays.
@@ -210,6 +210,48 @@ else:
   - An accounting failure is `result.accounting_ok == False`, and the command line exits 3.
 
 ---
+
+#### Solver selection in Python
+
+`RunConfig(solver='GLOP')` is the default. Select the compatible OR-Tools
+continuous linear backend CLP by passing a configuration to the Python API.
+
+```python
+import ies_optimiser as ies
+
+config = ies.RunConfig(solver='CLP')
+result = ies.solve('examples/power-to-x-thermal/case.json', config=config)
+if result.optimal and result.accounting_ok:
+    ies.write_result(result, 'power-to-x-thermal-clp.json')
+```
+
+Names are strings with surrounding whitespace stripped and are converted to
+uppercase. An invalid name raises `InputError` when constructing
+`RunConfig`. Both `solve` and `validate` check that the chosen backend is
+available in the installed OR-Tools build. For an unavailable backend,
+`solve` raises `InputError` and `validate` returns the same
+`config.invalid` diagnostic with field `solver`. The selection is available
+through Python configuration. The command line continues to use GLOP and the
+case schema, solve options and default output naming use the existing
+conventions. When comparing engines, give each run its own result path or
+bundle directory.
+
+Saved results record the engine in `provenance.solver`, the raw backend
+`SolverVersion()` string in `provenance.solver_version`, and the separately
+reported OR-Tools package version in `provenance.ortools`. These fields are
+written for optimal and non-optimal solves. Older results may omit
+`solver_version`. The raw string can be a backend label without a version.
+
+| Backend | Access | Qualification coverage |
+| --- | --- | --- |
+| GLOP | Default, including the command line | Eight annual cases, pinned synthetic examples, and analytic primal and dual checks |
+| CLP | Explicit in Python | The same eight annual cases, analytic primal and dual checks, non-optimal status, and bundle replay |
+
+Version-specific verification and comparison criteria are recorded in the
+[baseline verification log](baseline-verification.md). Different backends can
+return distinct dispatches and duals on an optimal face. For study results,
+check optimal status, accounting and independent feasibility before comparing
+capacities or using reported marginal values.
 
 #### Results
 
@@ -270,10 +312,13 @@ and after solving but does not lock source files against concurrent edits.
 Python provides `ies_optimiser.save_bundle(case_path, new_directory,
 options=..., config=...)` and `ies_optimiser.read_bundle(directory)`. The former
 returns the manifest after writing and verifying; the latter returns it after
-verification. Replay with the bundled case and options, using `hours` and
-`storage_closes_the_year` from `inputs/config.json`. Another solver build may
-return a different equally optimal dispatch. Bundles require the packaged
-thermodynamics executable.
+verification. Replay with the bundled case and options and pass
+`RunConfig(**saved_config)` using `inputs/config.json`. The saved configuration
+includes the solver, and verification checks it against result provenance.
+Bundles created before solver selection default to GLOP. Verification reads the
+saved metadata without initialising a solver. A replay uses the locally installed
+backend and may return a different equally optimal dispatch. Bundle creation
+requires the packaged thermodynamics executable.
 
 ---
 
