@@ -228,6 +228,8 @@ def check_result(result, fails, notes):
             limit(heat - b * cap, b * cap, f'{name}: h > b C')
             if cf is not None:
                 limit(heat - b * cf * cap, cap, f'{name}: h > b cf C')
+            minimum_electricity = (1 / b - a) * heat
+            limit(minimum_electricity - output, cap, f'{name}: steam extraction exceeds inlet flow')
             gross = output + a * heat
         if cf is not None:
             limit(gross - cf * cap, cap, f'{name}: generator availability exceeded')

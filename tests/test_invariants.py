@@ -153,6 +153,7 @@ def verify(spec, s, opts, coeffs):
             h = arr(g['h_prod'])
             assert (g['a'], g['b']) == pytest.approx((a, b))
             assert np.all(h >= -tol(c))
+            assert np.all(h <= b * (e + a * h) + b * tol(c))
             assert np.all(e + a * h <= cf * c + tol(c))
             assert np.all(h <= b * cf * c + tol(c))
             assert np.all(e + a * h <= c + tol(c))

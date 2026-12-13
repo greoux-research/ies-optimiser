@@ -115,32 +115,32 @@ $$
 e = e_\text{max} - h \times (h_{X,in} - h_{C,in}) / (h_{X,in} - h_{X,out}) \quad (5)
 $$
 
-The simplified thermodynamic model described above suggests that when the thermal plant operates in cogeneration mode, the hourly flows of electricity and heat that can be produced are subject to the following constraints:
+Let $F = e + ah$ be the electricity that the same inlet steam flow would
+generate without extraction. It is the electricity-equivalent turbine
+throughput. The plant's electrical nameplate $c$ and the hourly availability
+factor $f$ limit this throughput:
 
 $$
-0 \le e \le f \times c - a \times h \quad (6)
+0 \le F \le \min(f, 1)c \quad (6)
 $$
 
-$$
-0 \le h \le b \times f \times c \quad (7)
-$$
-
-As for Equation 1, where the availability factor passes one these are
-supplemented by their nameplate counterparts:
+The extracted steam flow cannot exceed the inlet flow. Equations 3 and 4
+therefore limit useful heat by the actual throughput:
 
 $$
-e + a \times h \le c \quad (6\text{b})
+0 \le h \le bF \quad (7)
 $$
 
-$$
-h \le b \times c \quad (7\text{b})
-$$
+For non-negative electrical output, substituting $F=e+ah$ in Equation 7
+gives $e \ge (1/b-a)h$. The validated condition $ab<1$ makes the coefficient
+positive. As a result, producing useful heat requires some electrical
+output, which can be reported as surplus if final demand has already been
+met. Maximum heat is $b\min(f,1)c$. At that point electrical output is
+$(1-ab)\min(f,1)c$.
 
-Note that $c$ is the *electrical* capacity, which is why the heat limit carries
-the coefficient $b$. Since $b$ commonly exceeds one — about 1.97 for a nuclear
-unit and 1.57 for a fossil-fired one at an extraction temperature of 80°C — a
-limit of the form $h \le c$ would understate the heat available by roughly half
-and would not correspond to any physical constraint.
+The variable production costs and emissions of coupled units continue to
+use $F$ with the existing electrical-equivalent factors. A turbine with no
+heat consumer uses the electricity-only constraints of Equation 1.
 
 A generator can supply heat to **one** process only. Each thermally coupled
 process carries its own heat balance against the same $h$ variables, so two

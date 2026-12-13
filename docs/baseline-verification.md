@@ -2015,3 +2015,74 @@ The review packet is under `runs/evidence/phase-02-r1/`. It records the
 phase-only patch, exact reproducible commands, case metrics, raw evidence,
 manifests and checksums. The candidate awaits independent review and owner
 acceptance.
+
+## 2026-12-13 — Phase 03 turbine steam extraction
+
+The accepted starting commit was `e0496a3` (Phase 02). The Phase 02 run
+manifest verified before editing. The same editable Python 3.12.14,
+NumPy 2.5.5 and OR-Tools 9.15.6755 environment was used. The packaged
+thermodynamics executable and its coefficients are unchanged.
+
+The old envelope limited available heat at nameplate even when actual
+electrical throughput was zero. In the accepted MED base result, the coal
+unit violated the corrected lower boundary in 4,092 hours at the existing
+power feasibility tolerance. At zero-based hour 29 it produced about
+288.8 MW of heat with zero electrical output. The corrected bound requires
+about 148.2 MW in that hour. In a one-hour test with `a = 0.1`, `b = 2`,
+and a 100 MW nameplate, the solver now requires 40 MW for 100 MW of heat
+and 80 MW for 200 MW. Pinning the actual electrical output to zero while
+requiring 100 MW of heat gives an infeasible result.
+
+Each coupled unit now has two hourly rows. One limits the gross
+electricity-equivalent throughput `F = E + aH` to `min(f, 1)C`, and the
+other limits heat to `bF`. The latter bounds extracted steam by the
+actual inlet flow. The resulting heat and electrical limits imply the
+removed nameplate and availability rows. The existing cost and emissions
+factors still apply to `F`. The independent checker evaluates the
+equivalent lower bound `E ≥ (1/b − a)H` from saved results.
+
+The eight GLOP API scenarios returned optimal with accounting and
+independent checks passing. Every corrected coupled unit has zero
+material violations, including the thermal synthetic repeat.
+
+| Thermal case | Phase 02 pre-fix resource cost, USD/year | Phase 03 resource cost, USD/year |
+| --- | ---: | ---: |
+| MED base | 655,035,056.36 | 671,519,508.28 |
+| MED capped | 733,734,237.75 | 758,409,409.40 |
+| Synthetic power-to-X thermal | 45,392,223.70 | 45,495,765.38 |
+
+In base MED, coal generates about 1.76 TWh of electricity, up from 0.83 TWh.
+Annual fixed charges fall by about USD 12.03 million and variable charges
+rise by USD 28.51 million. Annual emissions rise from about 1,266 to 2,051
+million kg CO₂eq. In capped MED, the carbon budget still binds at 284.5
+million kg CO₂eq. Nuclear capacity increases from 108.17 to 169.75 MW and
+its heat production increases from about 1.12 to 1.88 TWh. Fixed and variable
+charges rise by about USD 8.77 million and USD 15.91 million respectively.
+The phase packet contains asset-level decompositions.
+
+The full development suite passed 781 tests and skipped 10 tests for the
+standalone `thermo/sim.bin` helper. The focused run passed 264 tests and
+mypy passed. Native wheel inspection passed. The isolated wheel suite
+reported one failure and 48 passes. Its sole failure was
+`test_scenario_meets_the_contract[power-to-x-thermal]`, at 87,601 candidate
+constraints versus 96,361 pinned. The independent thermal invariant test
+and both nonthermal pinned cases passed. The thermal API objective is
+USD 45,496,309.33 versus USD 45,392,767.65 pinned. Nuclear capacity is
+48.642916 MW versus 46.861402 MW pinned. All pinned fields, including
+the other capacity deltas, are retained in the packet.
+
+**Open fixture exception.** The current `examples/expected.json` retains
+its Phase 02 hash. The thermal pin requires owner-controlled recording
+in the designated reference environment and a clean wheel run. Carry the
+exception through later phase reviews until those checks pass.
+
+All six uncoupled annual cases and the two uncoupled synthetic controls
+compared `IDENTICAL` with Phase 02, with exact result payloads apart from
+provenance and elapsed time. The eight annual candidates and the thermal
+synthetic case also matched their GLOP API repeats exactly. The correction
+removed 26,280 constraint rows in each MED annual case and 8,760 in the
+thermal synthetic case. The turbine audit counted 17,836 material
+violations across the pre-fix thermal results and zero in both corrected
+sets. The verified phase-only patch, run matrices, hashes and supporting
+measurements are in `runs/evidence/phase-03-r1/`. The phase awaits
+independent review and owner acceptance.
