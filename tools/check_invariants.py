@@ -1,173 +1,364 @@
 #!/usr/bin/env python3
-"""Independent invariant checks on IES Optimiser results.
+"""Check an optimal IES Optimiser result independently of the model package.
 
     python tools/check_invariants.py RESULT.ies-optimiser.json [...]
 
-Recomputes, from the result's own echoed input and its reported series --
-never from IES Optimiser's post-processing -- the conditions every optimal solution
-must satisfy. It imports nothing from IES Optimiser, so it checks an installed package
-as well as a checkout. Profiles are read from the files the result's
-provenance says were consumed (provenance.profile_files). This is the checker
-used for the Step 1 reference evidence; it is kept here so that the
-installed-artifact tests (tests/installed) apply it too. Tolerance for a feasibility residual: 1e-6 + 1e-7 x scale
-(scale = the largest magnitude involved), the same order as IES Optimiser's own
-Feas_* tolerances; bookkeeping identities: relative 1e-9.
+Recompute physical balances and bookkeeping from echoed inputs, verified
+profiles and raw hourly series. An unavailable input fails the affected check.
+Feasibility tolerances are 1e-6 + 1e-7 times the scale of the quantity
+in its own units, with a minimum scale of one. Bookkeeping keeps its
+separate relative 1e-9 and absolute 1e-6 tolerances.
 """
 
+import bz2
+import gzip
+import hashlib
+import io
 import json
 import math
 import os
+from pathlib import Path
 import sys
 
 import numpy as np
 
 
-# Step 3: profiles are read from the file provenance says was consumed
-# (provenance.profile_files[declared].resolved) when present, else from the
-# declared path relative to the repository root (the pre-Step-3 convention).
-RESOLVED = {}
+FLOOR = 'hourly-coverage-floor'
 
 
-def load(p):
-    return np.loadtxt(RESOLVED.get(p, p))
+def tolerance(scale):
+    return 1e-6 + 1e-7 * np.maximum(1.0, np.abs(scale))
 
 
-def profile(spec, total, hours):
-    p = spec.get('profile', '')
-    if p == '':
-        return np.full(hours, total / hours)
-    data = load(p) if isinstance(p, str) else np.asarray(p, float)
-    return total * data / data.sum()
+def series(values, hours, field):
+    data = np.asarray(values, dtype=float)
+    if data.shape != (hours,) or not np.isfinite(data).all():
+        raise ValueError(f'{field}: expected {hours} finite hourly values')
+    return data
 
 
-def availability(item, hours):
-    p = item.get('profile', '')
-    cf = item['capacity_factor']
-    if p == '':
-        return np.full(hours, cf)
-    data = load(p) if isinstance(p, str) else np.asarray(p, float)
-    n = data / data.max()
-    return n * cf / n.mean()
+def verified_bytes(path, digest):
+    if not isinstance(path, str) or not os.path.isabs(path) or not digest:
+        raise ValueError('missing recorded absolute path or SHA-256')
+    raw = Path(path).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError(f'SHA-256 mismatch for {path!r}')
+    return raw
+
+
+def profile_shape(spec, provenance, hours):
+    if spec == '':
+        return np.ones(hours)
+    if isinstance(spec, str):
+        files = provenance.get('profile_files')
+        stamp = files.get(spec) if isinstance(files, dict) else None
+        if not isinstance(stamp, dict):
+            raise ValueError(f'no recorded source for {spec!r}')
+        digest = stamp.get('sha256')
+        digests = provenance.get('profiles_sha256')
+        if not isinstance(digests, dict) or digests.get(spec) != digest:
+            raise ValueError(f'conflicting profile SHA-256 records for {spec!r}')
+        path = stamp.get('resolved')
+        raw = verified_bytes(path, digest)
+        if path.endswith('.gz'):
+            raw = gzip.decompress(raw)
+        elif path.endswith('.bz2'):
+            raw = bz2.decompress(raw)
+        spec = np.loadtxt(io.BytesIO(raw), ndmin=1)
+    data = series(spec, hours, 'profile')
+    peak = data.max()
+    if (data < 0).any() or peak <= 0:
+        raise ValueError('profile must be non-negative with a positive sum')
+    return data / peak
+
+
+def effective_floor(provenance, hours):
+    """Check the recorded effective series and, for CSVs, its source bytes."""
+    options = provenance['options']
+    if FLOOR not in options and 'hourly_coverage_floor' not in provenance:
+        return None
+    stamp = provenance.get('hourly_coverage_floor')
+    if FLOOR not in options or not isinstance(stamp, dict):
+        raise ValueError('missing effective values or origin')
+    raw_values = options[FLOOR]
+    values = series(raw_values, hours, FLOOR)
+    if not isinstance(raw_values, list) or any(type(v) not in (int, float) for v in raw_values):
+        raise ValueError('effective values must be a list of numbers')
+    if ((values < 0) | (values > 1)).any():
+        raise ValueError('effective values outside [0, 1]')
+    digest = hashlib.sha256((values + 0.0).astype('<f8').tobytes()).hexdigest()
+    if digest != stamp.get('values_sha256'):
+        raise ValueError('effective values SHA-256 mismatch')
+    form = stamp.get('form')
+    if form == 'scalar':
+        if type(stamp.get('declared')) not in (float, int) or not np.all(values == stamp['declared']):
+            raise ValueError('effective values differ from the declared scalar')
+    elif form == 'csv':
+        raw = verified_bytes(stamp.get('resolved'), stamp.get('file_sha256'))
+        table = np.loadtxt(io.BytesIO(raw), ndmin=2)
+        if table.shape != (hours, 1) or not np.array_equal(values, table[:, 0]):
+            raise ValueError('effective values differ from the recorded CSV')
+    elif form != 'list':
+        raise ValueError('unknown floor origin')
+    return values
+
+
+def original_case(provenance):
+    """A matching source can distinguish fixed capacities from decisions."""
+    if provenance.get('source_matches_case') is not True:
+        return {}
+    raw = verified_bytes(provenance.get('input_resolved'), provenance.get('input_sha256'))
+    return json.loads(raw)
 
 
 def check(path):
-    with open(path, encoding='utf-8') as f:
-        s = json.load(f)
-    RESOLVED.clear()
-    RESOLVED.update({k: v['resolved'] for k, v in s['provenance'].get('profile_files', {}).items()})
     fails, notes = [], []
-    tol = lambda scale: 1e-6 + 1e-7 * max(1.0, float(scale))
-    def need(cond, what):
-        if not cond:
-            fails.append(what)
+    try:
+        with open(path, encoding='utf-8') as file:
+            result = json.load(file)
+        json.dumps(result, allow_nan=False)
+        if result['solver']['stat_status'] != 'optimal' or result['solver']['stat_succ'] != 1:
+            return ['solver not optimal'], notes, None, None
+        cost, emissions = check_result(result, fails, notes)
+    except (OSError, KeyError, TypeError, ValueError, IndexError, ArithmeticError) as error:
+        return fails + [f'result could not be checked: {error}'], notes, None, None
+    return fails, notes, cost, emissions
 
-    json.dumps(s, allow_nan=False)                       # no NaN or infinity anywhere
-    need(s['solver'].get('stat_status') == 'optimal' and s['solver']['stat_succ'] == 1, 'solver not optimal')
-    need(s['system']['accounting_ok'] is True, 'system.accounting_ok is false')
-    H = s['provenance']['hours']
-    arr = lambda xs: np.asarray(xs, float)
-    gens = {g['iden']: g for g in s['generator']}
 
-    # generators: availability, nameplate, cogeneration
-    for g in s['generator']:
-        c, e = g['c_prod'], arr(g['e_prod'])
-        lo, hi = g['l_prod']
-        need(lo - 1e-9 <= c <= hi + 1e-9, f"{g['iden']}: capacity outside l_prod")
-        cf = availability(g, H)
-        need(e.min() >= -tol(c), f"{g['iden']}: negative output")
-        if g['type'] == 'elec + ther':
-            h, a, b = arr(g['h_prod']), g['a'], g['b']
-            need((e + a * h - cf * c).max() <= tol(c), f"{g['iden']}: e + a h > cf c")
-            need((h - b * cf * c).max() <= tol(c), f"{g['iden']}: h > b cf c")
-            need((e + a * h - c).max() <= tol(c), f"{g['iden']}: e + a h > c")
+def check_result(result, fails, notes):
+    provenance = result['provenance']
+    hours = provenance['hours']
+    if type(hours) is not int or hours <= 0:
+        raise ValueError('provenance.hours must be a positive integer')
+    closed = provenance.get('storage_closes_the_year')
+    if type(closed) is not bool and (result['flex'] or result['p2x']):
+        fails.append('terminal closure unverified: missing or invalid storage_closes_the_year')
+    zero = np.zeros(hours)
+
+    def need(condition, message):
+        if not condition:
+            fails.append(message)
+
+    def limit(residual, scale, message):
+        violated = np.flatnonzero(residual > tolerance(scale))
+        if violated.size:
+            fails.append(f'{message} (hour {violated[0]})')
+
+    def hourly(item, field):
+        return series(item.get(field), hours, f"{item['iden']}.{field}")
+
+    def shape(spec, rule):
+        try:
+            return profile_shape(spec, provenance, hours)
+        except (OSError, TypeError, ValueError, EOFError) as error:
+            fails.append(f'{rule} unverified: {error}')
+            return None
+
+    def scaled_demand(item, label):
+        data = shape(item.get('profile', ''), f'{label}: demand profile, shortfall and balance')
+        if data is not None:
+            return data / data.sum() * item['total']
+        return None
+
+    source = None
+
+    def capacity(group, item, field):
+        nonlocal source
+        capacity_value = item[f'c_{field}']
+        low, high = item[f'l_{field}']
+        label = f"{item['iden']}: capacity outside l_{field}"
+        if capacity_value < -1e-9 or not low - 1e-9 <= capacity_value <= high + 1e-9:
+            if source is None:
+                try:
+                    source = original_case(provenance)
+                except (OSError, TypeError, ValueError):
+                    source = {}
+            original = next((entry for entry in source.get(group, ())
+                             if entry['iden'] == item['iden']), {})
+            fixed = original.get(f'c_{field}', -1)
+            if not source:
+                label += ' (fixed input unavailable)'
+            need(fixed >= 0 and fixed == capacity_value, label)
+        return capacity_value
+
+    def shortfall(item, unmet, demand, label):
+        low, high = item['l_ns']
+        limit(low - unmet, np.maximum(low, np.abs(unmet)), f'{label}: unmet below l_ns lower bound')
+        limit(unmet - high, np.maximum(high, np.abs(unmet)), f'{label}: unmet above l_ns upper bound')
+        if demand is not None:
+            limit(unmet - demand, demand, f'{label}: unmet above hourly demand')
+
+    def balance(supply, requirement, surplus, label, scale):
+        residual = supply - requirement
+        limit(-residual, scale, f'{label} balance violated')
+        limit(np.abs(residual - surplus), requirement.max(), f'reported {label} surplus differs')
+
+    def inventory(state, initial, change, scale, label, name):
+        prev = np.concatenate(([initial], state[:-1]))
+        limit(np.abs(state - (prev + change)), scale, f'{label}: {name} transition')
+
+    def closure(state, initial, scale, label):
+        if closed is True:
+            need(abs(state[-1] - initial) <= tolerance(scale), f'{label}: year not closed')
+
+    def availability(item):
+        data = shape(item.get('profile', ''), f"{item['iden']}: availability")
+        if data is not None:
+            return data / data.mean() * item['capacity_factor']
+        return None
+
+    sy = result['system']
+    need(sy['accounting_ok'] is True, 'system.accounting_ok is false')
+    cost = emissions = 0.0
+    generation = zero.copy()
+    heat_supply = {}
+    for gen in result['generator']:
+        name = gen['iden']
+        cap = capacity('generator', gen, 'prod')
+        output = hourly(gen, 'e_prod')
+        limit(-output, cap, f'{name}: negative electricity output')
+        generation += output
+        cf = availability(gen)
+        gross = output
+        if gen['type'] == 'elec + ther':
+            heat = hourly(gen, 'h_prod')
+            a, b = gen['a'], gen['b']
+            heat_supply[name] = heat
+            limit(-heat, b * cap, f'{name}: negative heat output')
+            limit(heat - b * cap, b * cap, f'{name}: h > b C')
+            if cf is not None:
+                limit(heat - b * cf * cap, cap, f'{name}: h > b cf C')
+            gross = output + a * heat
+        if cf is not None:
+            limit(gross - cf * cap, cap, f'{name}: generator availability exceeded')
+        limit(gross - cap, cap, f'{name}: generator nameplate exceeded')
+        cost += cap * gen['fix_cost_prod'] + gross.sum() * gen['var_cost_prod']
+        emissions += gross.sum() * gen['var_emis_prod']
+
+    net_storage = zero.copy()
+    for store in result['flex']:
+        name = store['iden']
+        cap = capacity('flex', store, 'strg')
+        charge, discharge, state = (hourly(store, field) for field in ('e_char', 'e_disc', 'e_strg'))
+        power = cap / store['hours_of_storage']
+        limit(-charge, min(power, cap), f'{name}: negative charge')
+        limit(-discharge, min(power, cap), f'{name}: negative discharge')
+        limit(np.maximum(charge, discharge) - power, min(power, cap), f'{name}: power above capacity / duration')
+        if not store.get('charge_allowed', True):
+            limit(np.abs(charge), 0, f'{name}: charging prohibited')
+        limit(store.get('soc_min', 0) * cap - state, cap, f'{name}: SOC below minimum')
+        limit(state - store.get('soc_max', 1) * cap, cap, f'{name}: SOC above maximum')
+        initial = store['soc_ini'] * cap
+        closure(state, initial, cap, name)
+        efficiency = math.sqrt(store['round_trip_efficiency'])
+        inflow_total = store.get('inflow_total', 0)
+        inflow = zero
+        spill = zero
+        if inflow_total > 0:
+            spill = hourly(store, 'e_spil')
+            limit(-spill, 0, f'{name}: negative spillage')
+            data = shape(store.get('inflow_profile', ''), f'{name}: inflow profile and storage transition')
+            inflow = None if data is None else data / data.sum() * inflow_total
+        elif store.get('e_spil'):
+            limit(np.abs(hourly(store, 'e_spil')), 0, f'{name}: spillage without inflow')
+        if inflow is not None:
+            change = inflow - spill + efficiency * charge - discharge / efficiency
+            inventory(state, initial, change, cap, name, 'storage')
+        net_storage += discharge - charge
+        cost += cap * store['fix_cost_strg']
+
+    electricity_use = zero.copy()
+    deliveries = {}
+    for process in result['p2x']:
+        name = process['iden']
+        cap = capacity('p2x', process, 'prod')
+        store_cap = capacity('p2x', process, 'strg')
+        output, delivery, state = (hourly(process, field) for field in ('x_prod', 'x_supp', 'x_strg'))
+        deliveries[name] = delivery
+        limit(-output, cap, f'{name}: negative production')
+        limit(-delivery, 0, f'{name}: negative delivery')
+        limit(-state, store_cap, f'{name}: negative inventory')
+        limit(state - store_cap, store_cap, f'{name}: inventory above c_strg')
+        cf = availability(process)
+        if cf is not None:
+            limit(output - cf * cap, cap, f'{name}: PtX availability exceeded')
+        limit(output - cap, cap, f'{name}: PtX nameplate exceeded')
+        initial = process['soc_ini'] * store_cap
+        inventory(state, initial, output - delivery,
+                  max(store_cap, delivery.max()), name, 'inventory')
+        closure(state, initial, store_cap, name)
+        electricity_use += process['pow_use_elec_prod'] * output
+        if process['type'] == 'elec + ther':
+            heat = sum((heat_supply[n] for n in process['supply_sources']), zero)
+            balance(heat, process['pow_use_ther_prod'] * output,
+                    hourly(process, 'heat_surplus'), f'{name}: heat', heat.max())
+        cost += cap * process['fix_cost_prod'] + store_cap * process['fix_cost_strg'] \
+            + output.sum() * process['var_cost_prod']
+
+    electric = result['demand']['e']
+    demand = scaled_demand(electric, 'electricity')
+    unmet = hourly(electric, 'output_ns')
+    shortfall(electric, unmet, demand, 'electricity')
+    try:
+        floor = effective_floor(provenance, hours)
+    except (OSError, TypeError, ValueError) as error:
+        fails.append(f'electricity: hourly coverage floor unverified: {error}')
+        floor = None
+    if floor is not None:
+        if demand is None:
+            fails.append('electricity: hourly coverage floor unverified: demand unavailable')
         else:
-            need((e - cf * c).max() <= tol(c), f"{g['iden']}: e > cf c")
-            need((e - c).max() <= tol(c), f"{g['iden']}: e > c")
+            limit(unmet - (1 - floor) * demand, demand, 'electricity: hourly coverage floor violated')
+    if demand is not None:
+        balance(generation + net_storage - electricity_use + unmet, demand,
+                hourly(electric, 'surplus'), 'electricity', max(demand.max(), generation.max()))
+    notes.append(f'unmet electricity {unmet.sum():.3g} MWh')
 
-    # storage: bounds, duration limit, transitions, closure
-    for f in s['flex']:
-        c = f['c_strg']
-        ch, dc, st = arr(f['e_char']), arr(f['e_disc']), arr(f['e_strg'])
-        r = math.sqrt(f['round_trip_efficiency'])
-        inflow = profile({'profile': f.get('inflow_profile', '')}, f.get('inflow_total', 0.0), H) \
-            if f.get('inflow_total', 0) > 0 else np.zeros(H)
-        spill = arr(f['e_spil']) if f.get('inflow_total', 0) > 0 else np.zeros(H)
-        need(min(ch.min(), dc.min(), spill.min()) >= -tol(c), f"{f['iden']}: negative flow")
-        need(max(ch.max(), dc.max()) <= c / f['hours_of_storage'] + tol(c), f"{f['iden']}: power above c/hours")
-        need(st.min() >= f['soc_min'] * c - tol(c) and st.max() <= f['soc_max'] * c + tol(c), f"{f['iden']}: SOC band")
-        prev = np.concatenate([[f['soc_ini'] * c], st[:-1]])
-        need(np.abs(st - (prev + inflow - spill + r * ch - dc / r)).max() <= tol(c), f"{f['iden']}: storage transition")
-        need(abs(st[-1] - f['soc_ini'] * c) <= tol(c), f"{f['iden']}: year not closed")
-    for p in s['p2x']:
-        c, cs = p['c_prod'], p['c_strg']
-        xp, xs, xst = arr(p['x_prod']), arr(p['x_supp']), arr(p['x_strg'])
-        need(min(xp.min(), xs.min(), xst.min()) >= -tol(max(c, cs)), f"{p['iden']}: negative flow")
-        need((xp - availability(p, H) * c).max() <= tol(c), f"{p['iden']}: production above cf c")
-        need((xst - cs).max() <= tol(cs), f"{p['iden']}: inventory above c_strg")
-        prev = np.concatenate([[p['soc_ini'] * cs], xst[:-1]])
-        need(np.abs(xst - (prev + xp - xs)).max() <= tol(max(cs, xs.max())), f"{p['iden']}: inventory transition")
-        need(abs(xst[-1] - p['soc_ini'] * cs) <= tol(cs), f"{p['iden']}: year not closed")
-
-    # electricity: shortfall bounds and balance
-    e = s['demand']['e']
-    dm = profile(e, e['total'], H)
-    ns = arr(e['output_ns'])
-    need(ns.min() >= e['l_ns'][0] - tol(dm.max()) and (ns - dm).max() <= tol(dm.max()), 'electricity: unmet outside [l_ns0, demand]')
-    gen = np.sum([arr(g['e_prod']) for g in s['generator']], axis=0)
-    net = np.sum([arr(f['e_disc']) - arr(f['e_char']) for f in s['flex']], axis=0) if s['flex'] else 0
-    use = np.sum([p['pow_use_elec_prod'] * arr(p['x_prod']) for p in s['p2x']], axis=0) if s['p2x'] else 0
-    S = gen + net - use + ns - dm
-    need(S.min() >= -tol(max(dm.max(), gen.max())), 'electricity balance violated')
-    need(np.abs(S - arr(e['surplus'])).max() <= tol(dm.max()), 'reported electricity surplus differs')
-    notes.append(f"unmet electricity {ns.sum():.3g} MWh")
-
-    # heat and products
-    procs = {p['iden']: p for p in s['p2x']}
-    for p in s['p2x']:
-        if p['type'] == 'elec + ther':
-            h = np.sum([arr(gens[g]['h_prod']) for g in p['supply_sources']], axis=0)
-            need((p['pow_use_ther_prod'] * arr(p['x_prod']) - h).max() <= tol(h.max()), f"{p['iden']}: heat balance")
-    for d in s['demand']['x']:
-        if d['total'] <= 0:
+    for product in result['demand']['x']:
+        if product['total'] <= 0:
             continue
-        dmx = profile(d, d['total'], H)
-        nsx = arr(d['output_ns'])
-        need(nsx.min() >= d['l_ns'][0] - tol(dmx.max()) and (nsx - dmx).max() <= tol(dmx.max()), f"{d['iden']}: unmet outside bounds")
-        sup = np.sum([arr(procs[n]['x_supp']) for n in d['supply_sources']], axis=0)
-        need((sup + nsx - dmx).min() >= -tol(dmx.max()), f"{d['iden']}: product balance")
-        notes.append(f"unmet {d['iden']} {nsx.sum():.3g}")
+        label = product['iden']
+        demand = scaled_demand(product, label)
+        shortage = hourly(product, 'output_ns')
+        shortfall(product, shortage, demand, label)
+        supply = sum((deliveries[n] for n in product['supply_sources']), zero)
+        if demand is not None:
+            balance(supply + shortage, demand, hourly(product, 'surplus'), f'{label}: product', demand.max())
+        notes.append(f'unmet {label} {shortage.sum():.3g}')
 
-    # costs, emissions, caps and reconciliation
-    cost = emis = 0.0
-    for g in s['generator']:
-        heat = g['a'] * arr(g['h_prod']).sum() if g['type'] == 'elec + ther' else 0.0
-        cost += g['c_prod'] * g['fix_cost_prod'] + g['var_cost_prod'] * (arr(g['e_prod']).sum() + heat)
-        emis += g['var_emis_prod'] * (arr(g['e_prod']).sum() + heat)
-    for f in s['flex']:
-        cost += f['c_strg'] * f['fix_cost_strg']
-    for p in s['p2x']:
-        cost += p['c_prod'] * p['fix_cost_prod'] + p['c_strg'] * p['fix_cost_strg'] + p['var_cost_prod'] * arr(p['x_prod']).sum()
-    sy = s['system']
     need(abs(cost - sy['cost']) <= 1e-9 * abs(cost) + 1e-6, f"system cost {sy['cost']} != recomputed {cost}")
-    need(abs(emis - sy['emis']) <= 1e-9 * abs(emis) + 1e-6, f"emissions {sy['emis']} != recomputed {emis}")
-    need(abs(sy['allocated']['cost'] + sy['unallocated']['cost'] - cost) <= 1e-9 * abs(cost) + 1e-6, 'cost does not reconcile')
-    need(abs(sy['allocated']['emis'] + sy['unallocated']['emis'] - emis) <= 1e-9 * abs(emis) + 1e-6, 'emissions do not reconcile')
-    opts = s['provenance']['options']
-    if 'carbon-constraint' in opts:
-        cap = opts['carbon-constraint'] * e['total']
-        need(emis <= cap + tol(max(abs(cap), abs(emis))), 'carbon cap exceeded')
-    if 'non-served-power-constraint' in opts:
-        need(ns.sum() <= opts['non-served-power-constraint'] * e['total'] + tol(e['total']), 'reliability cap exceeded')
-    need(sy['checks']['objective_reconciliation']['ok'], 'objective_reconciliation (IES Optimiser) failed')
-    return fails, notes, cost, emis
+    need(abs(emissions - sy['emis']) <= 1e-9 * abs(emissions) + 1e-6,
+         f"emissions {sy['emis']} != recomputed {emissions}")
+    need(abs(sy['allocated']['cost'] + sy['unallocated']['cost'] - cost) <= 1e-9 * abs(cost) + 1e-6,
+         'cost does not reconcile')
+    need(abs(sy['allocated']['emis'] + sy['unallocated']['emis'] - emissions) <= 1e-9 * abs(emissions) + 1e-6,
+         'emissions do not reconcile')
+    options = provenance['options']
+    if 'carbon-constraint' in options:
+        cap = options['carbon-constraint'] * electric['total']
+        need(emissions <= cap + tolerance(max(abs(cap), abs(emissions))), 'carbon cap exceeded')
+    if 'non-served-power-constraint' in options:
+        cap = options['non-served-power-constraint'] * electric['total']
+        need(unmet.sum() <= cap + tolerance(electric['total']), 'reliability cap exceeded')
+    need(sy['checks']['objective_reconciliation']['ok'] is True, 'objective_reconciliation (IES Optimiser) failed')
+    return cost, emissions
+
+
+def main(paths):
+    if not paths:
+        print('usage: check_invariants.py RESULT.ies-optimiser.json [...]', file=sys.stderr)
+        return 2
+    bad = False
+    for path in paths:
+        fails, notes, cost, emissions = check(path)
+        bad |= bool(fails)
+        status = 'FAIL' if fails else 'PASS'
+        totals = f'cost {cost:,.2f}  emis {emissions:,.2f}' if cost is not None else 'totals unavailable'
+        print(f"{status}  {os.path.basename(path)}  {totals}  {'; '.join(notes)}")
+        for failure in fails:
+            print('      ' + failure)
+    return int(bad)
 
 
 if __name__ == '__main__':
-    bad = 0
-    for path in sys.argv[1:]:
-        fails, notes, cost, emis = check(path)
-        bad += bool(fails)
-        print(f"{'PASS' if not fails else 'FAIL'}  {os.path.basename(path)}  cost {cost:,.2f}  emis {emis:,.2f}  {'; '.join(notes)}")
-        for f in fails:
-            print('      ' + f)
-    sys.exit(1 if bad else 0)
+    sys.exit(main(sys.argv[1:]))

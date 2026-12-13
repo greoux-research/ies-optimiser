@@ -1924,3 +1924,38 @@ This release adds the packaged modelling guide, options schema and verifiable
 result bundles. The development checks above cover the new interfaces and short
 solves; the release workflow establishes installation and artifact verification
 across supported platforms. The annual reference configurations were not rerun.
+
+## 2026-12-13 — Phase 01 independent invariant checker
+
+Started with a clean checkout at `ddc3ec6b267766189fef35ea3331e14d3c114136`.
+Its difference from the plan's reviewed `6f38567` baseline consists of the
+planning documents under `next-ieso/`. The phase changes cover the independent
+checker, its tests and this verification record.
+
+The checker verifies source profiles and coverage-floor metadata against their
+recorded paths and hashes. The added checks cover hourly shortfall bounds,
+nameplate and availability limits, storage transitions and conditional closure.
+A two-hour shortage counterexample passed the original checker and now fails
+with the bound violation at hour zero while its reported accounting flag is
+still true.
+
+The read-only starting reference is `runs/reference-p00`. Its manifest SHA-256
+is `d03815406e9a169966333a878ed48955197715d279e8f2bcdf4dba949a932b54`.
+The same editable environment ran `runs/candidate-p01-r1`. The candidate
+checker passed the eight annual and three synthetic results in both run sets.
+All eleven comparator runs reported `IDENTICAL`. An exact result-payload
+comparison also passed after excluding run provenance and elapsed solver time.
+Production source, thermodynamics binary, input and profile digests matched.
+All three synthetic scenarios satisfied the applicable pinned criteria.
+
+The development suite passed 740 tests and skipped 10 tests for the standalone
+`thermo/sim.bin` helper, consistent with the baseline's 668 passes and 10
+skips plus 72 new checker cases. The focused run passed 219 checks. The
+installed-test numerics module passed 28 tests with the editable package.
+Mypy and the patch whitespace check passed.
+
+The existing portable-bundle commands for both storage scenarios reproduced
+`KeyError: 'inflow_profile'`. The preserved synthetic runs use the direct
+solve entry point. The review packet, including raw logs and per-rule test
+evidence, is in `runs/evidence/phase-01-r1/`. The phase awaits independent
+review and owner acceptance.
