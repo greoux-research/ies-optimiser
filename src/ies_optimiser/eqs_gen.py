@@ -72,7 +72,8 @@ def define(glop, s, opts, stat, cfg):
             # ---
 
             if gen['a'] > 0 and gen['b'] > 0:
-                a, b = gen['a'], gen['b']
+                a = gen['a']
+                heat_per_throughput = gen.get('steam_share', 1.0) * gen['b']
                 for i in range(cfg.hours):
                     name = gen['iden'] + '_h_prod_' + str(i)
                     heat = glop.NumVar(0, glop.infinity(), name)
@@ -82,10 +83,10 @@ def define(glop, s, opts, stat, cfg):
                 for i in range(cfg.hours):
                     heat = gen['h_prod'][i]
                     throughput = gen['e_prod'][i] + a * heat
-                    # At most the inlet steam flow can be extracted. Throughput
-                    # is in electrical-equivalent units, as in cost accounting.
+                    # The steam-cycle share supplies the extractable throughput.
+                    # Cost accounting still uses the total electrical equivalent.
                     glop.Add(throughput <= min(cf[i], 1.0) * gen['c_prod'])
-                    glop.Add(heat <= b * throughput)
+                    glop.Add(heat <= heat_per_throughput * throughput)
                     stat['cons'] += 2
                 continue
 

@@ -1,8 +1,8 @@
 {
   "recorded_with": {
-    "ieso": "2026.9.0",
+    "ies_optimiser": "2026.10.1",
     "python": "3.12.14",
-    "platform": "macOS-26.5.2-arm64-arm-64bit",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
     "numpy": "2.0.2",
     "ortools": "9.15.6755",
     "pydantic": "2.13.5"
@@ -63,21 +63,21 @@
       "options": {},
       "status": "optimal",
       "accounting_ok": true,
-      "objective": 45392767.64872517,
-      "system_cost": 45392223.69897221,
-      "emissions": 42906842.74454344,
+      "objective": 45496309.330318205,
+      "system_cost": 45495765.380550765,
+      "emissions": 41668811.25509467,
       "carbon_cap_binding": null,
       "problem_size": {
         "stat_capa": 5,
         "stat_outp": 78840,
-        "stat_cons": 96361
+        "stat_cons": 87601
       },
       "capacities": {
-        "generator/nuclear/c_prod": 46.86140239423423,
-        "generator/ccgt/c_prod": 42.46539860978213,
-        "generator/solar/c_prod": 62.953050464542656,
-        "p2x/med/c_prod": 1300.9055102516515,
-        "p2x/med/c_strg": 163578.36871224607
+        "generator/nuclear/c_prod": 48.642915996428655,
+        "generator/ccgt/c_prod": 40.683885007587705,
+        "generator/solar/c_prod": 53.211110346871564,
+        "p2x/med/c_prod": 1304.0290210737091,
+        "p2x/med/c_strg": 179255.07337868464
       },
       "cogeneration": {
         "nuclear": [

@@ -381,6 +381,9 @@ Generators represent technologies that produce electricity, heat, or both. Dispa
 
 - `turbine_t_p` — turbine inlet temperature (°C) and pressure (bar)
 - `condenser_p` — condenser pressure (bar)
+- `steam_share` — optional fraction of no-extraction electrical output supplied by the steam cycle.
+  Supply a finite JSON number greater than zero and at most one. Omitting it uses one.
+  Explicit values are echoed in the result. They affect only a unit supplying a thermally coupled process.
 - `a`, `b` — coefficients describing the electricity–heat trade-off (calculated by IES Optimiser)
 
 The coefficients are computed by `thermo/sim.bin` only for a unit that supplies a thermally coupled process. The supported domain is checked, not assumed: the inlet steam must be superheated, `0 < condenser_p < turbine inlet pressure`, and the process's extraction `temperature` must lie **strictly** between the saturation temperatures at the condenser and inlet pressures (for 290 °C / 70 bar and 0.05 bar, between about 32.88 °C and 285.83 °C). Outside that range the extraction pressure would not lie between the two, and no such plant exists. The result must also be admissible: `0 < a < 1`, `b > 0`, `a × b < 1`. A failure stops the run and names the generator, the process and the reason; a coupled unit is never silently turned into an electric-only one. (An `elec + ther` unit that no process draws heat from is reported as `elec`, since it produces no heat.) The executable prints the coefficients to six significant figures, and that is the precision the model uses.

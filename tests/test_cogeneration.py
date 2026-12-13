@@ -113,3 +113,74 @@ def test_independent_checker_catches_extraction_below_minimum(fixed_thermo, tmp_
     failures = checker.check(output)[0]
     assert 'turbine: steam extraction exceeds inlet flow (hour 0)' in failures
     assert not any('availability exceeded' in message or 'nameplate exceeded' in message for message in failures)
+
+
+def with_share(case, share):
+    case['generator'][0]['steam_share'] = share
+    return case
+
+
+@pytest.mark.parametrize('engine', ['GLOP', 'CLP'])
+def test_half_steam_share_reaches_its_own_nameplate(fixed_thermo, engine):
+    cfg = RunConfig(hours=1, solver=engine)
+    result = solve(with_share(plant(100), 0.5), config=cfg)
+    assert_operating_point(result, [90], [100])
+    unit, = result.document['generator']
+    assert (unit['steam_share'], unit['a'], unit['b']) == (0.5, 0.1, 2.0)
+    assert solve(with_share(plant(101), 0.5), config=cfg).status == 'infeasible'
+
+
+@pytest.mark.parametrize('engine', ['GLOP', 'CLP'])
+def test_unit_share_matches_omission_in_dispatch_and_economics(fixed_thermo, engine):
+    cfg = RunConfig(hours=2, solver=engine)
+    case = plant(150, profile=[2, 1], heat_profile=[1, 1], electricity=70)
+    implicit = solve(case, config=cfg)
+    explicit = solve(with_share(deepcopy(case), 1), config=cfg)
+    assert implicit.optimal and implicit.accounting_ok and explicit.optimal and explicit.accounting_ok
+    assert implicit.objective == explicit.objective
+    assert 'steam_share' not in implicit.document['generator'][0]
+    assert explicit.document['generator'][0].pop('steam_share') == 1
+    for result in (implicit, explicit):
+        result.document.pop('provenance')
+        result.document['solver'].pop('stat_time')
+    assert implicit.document == explicit.document
+
+
+def test_each_supplier_has_its_own_steam_share(fixed_thermo):
+    case = with_share(plant(200), 0.5)
+    case['generator'].append(dict(turbine(), iden='other', var_cost_prod=10, steam_share=1))
+    case['p2x'][0]['supply_sources'].append('other')
+    result = solve(case, config=RunConfig(hours=1))
+    assert result.optimal and result.accounting_ok
+    first, second = result.document['generator']
+    assert first['h_prod'] == pytest.approx([100]) and first['e_prod'] == pytest.approx([90])
+    assert second['h_prod'] == pytest.approx([100]) and second['e_prod'] == pytest.approx([40])
+    assert result.objective == pytest.approx(3 * 100 + 10 * 50)
+
+
+def test_checker_applies_the_steam_share_to_extraction(fixed_thermo, tmp_path):
+    script = Path(__file__).resolve().parents[1] / 'tools' / 'check_invariants.py'
+    spec = importlib.util.spec_from_file_location('independent_checker', script)
+    checker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker)
+    result = solve(with_share(plant(100), 0.5), config=RunConfig(hours=1))
+    assert_operating_point(result, [90], [100])
+    path = tmp_path / 'result.json'
+    path.write_text(json.dumps(result.document))
+    assert checker.check(path)[0] == []
+    result.document['generator'][0]['e_prod'] = [85]
+    path.write_text(json.dumps(result.document))
+    assert 'turbine: steam extraction exceeds inlet flow (hour 0)' in checker.check(path)[0]
+
+
+def test_electric_only_operation_preserves_declared_share(fixed_thermo):
+    case = system(generators=[turbine(cf=0.5)], e_total=50, e_kwargs={'l_ns': (0, 0)})
+    cfg = RunConfig(hours=1)
+    for kind in ('elec', 'elec + ther'):
+        case['generator'][0]['type'] = kind
+        result = solve(with_share(case, 0.5), config=cfg)
+        assert result.optimal and result.accounting_ok
+        unit, = result.document['generator']
+        assert unit['steam_share'] == 0.5 and unit['type'] == 'elec'
+        assert unit['e_prod'] == pytest.approx([50]) and unit['h_prod'] == []
+        assert result.objective == pytest.approx(150)

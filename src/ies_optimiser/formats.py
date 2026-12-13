@@ -321,10 +321,16 @@ def parse(case: Union[Case, Mapping[str, Any]]) -> Tuple[Case, str, List[str]]:
 # --- documents built from a validated case ------------------------------------------------
 
 def canonical_document(case: Case) -> Dict[str, Any]:
-    """The canonical serialisation: every input field explicit (defaults
-    included), ``format_version`` first, numbers as given, lists for tuples.
-    Loading it again gives an equal Case."""
-    return case.model_dump(mode='json', by_alias=True, exclude_none=True)
+    """The canonical serialisation, with ``format_version`` first.
+
+    Preserve an omitted steam share so existing case hashes and run bundles
+    remain valid. An explicitly supplied share is part of the case document.
+    """
+    document = case.model_dump(mode='json', by_alias=True, exclude_none=True)
+    for model, generator in zip(case.generator, document['generator']):
+        if 'steam_share' not in model.model_fields_set:
+            del generator['steam_share']
+    return document
 
 
 def input_document(case: Case) -> Dict[str, Any]:
@@ -338,7 +344,7 @@ def input_document(case: Case) -> Dict[str, Any]:
 def internal_document(case: Case) -> Dict[str, Any]:
     """The working dictionary the equation and reporting modules read and fill.
 
-    The input fields with every default written in, plus the empty output
+    The canonical input fields, plus the empty output
     containers the equation modules append to: this is the only place they are
     created. It is the model's private copy and gains solver objects.
     """

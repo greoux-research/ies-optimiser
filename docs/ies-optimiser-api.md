@@ -253,6 +253,21 @@ return distinct dispatches and duals on an optimal face. For study results,
 check optimal status, accounting and independent feasibility before comparing
 capacities or using reported marginal values.
 
+#### Steam-cycle share
+
+Supply a generator's `steam_share` as a finite number in `(0, 1]` to limit
+heat extraction to the share of no-extraction electrical output produced by
+its steam cycle. This field defaults to one. It multiplies the heat ceiling
+of a coupled turbine, using the original thermodynamic coefficients `a` and
+`b`. Specify the fraction from the study assumptions for the plant.
+
+Validation applies the range to every supplied value and canonical conversion,
+results and portable replay preserve an explicit share. Results also echo
+an explicit share on an electricity-only unit or a turbine without a heat
+consumer. These units use their normal electricity-only equations. An omitted
+field stays omitted in canonical and result documents, preserving existing
+case digests and bundles.
+
 #### Results
 
 - **Two shapes,** described by the result schema (`ies-optimiser schema result`; shipped as `ies_optimiser/data/ies-optimiser-result-2.schema.json`):

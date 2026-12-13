@@ -139,8 +139,8 @@ def check_result(result, fails, notes):
         if not condition:
             fails.append(message)
 
-    def limit(residual, scale, message):
-        violated = np.flatnonzero(residual > tolerance(scale))
+    def limit(residual, scale, message, *, tolerance_multiplier=1.0):
+        violated = np.flatnonzero(residual > tolerance_multiplier * tolerance(scale))
         if violated.size:
             fails.append(f'{message} (hour {violated[0]})')
 
@@ -220,6 +220,9 @@ def check_result(result, fails, notes):
         generation += output
         cf = availability(gen)
         gross = output
+        share = gen.get('steam_share', 1.0)
+        valid_share = type(share) in (int, float) and 0 < share <= 1
+        need(valid_share, f'{name}: steam_share outside (0, 1]')
         if gen['type'] == 'elec + ther':
             heat = hourly(gen, 'h_prod')
             a, b = gen['a'], gen['b']
@@ -228,9 +231,11 @@ def check_result(result, fails, notes):
             limit(heat - b * cap, b * cap, f'{name}: h > b C')
             if cf is not None:
                 limit(heat - b * cf * cap, cap, f'{name}: h > b cf C')
-            minimum_electricity = (1 / b - a) * heat
-            limit(minimum_electricity - output, cap, f'{name}: steam extraction exceeds inlet flow')
             gross = output + a * heat
+            if valid_share:
+                heat_per_throughput = share * b
+                limit(heat - heat_per_throughput * gross, cap, f'{name}: steam extraction exceeds inlet flow',
+                      tolerance_multiplier=heat_per_throughput)
         if cf is not None:
             limit(gross - cf * cap, cap, f'{name}: generator availability exceeded')
         limit(gross - cap, cap, f'{name}: generator nameplate exceeded')

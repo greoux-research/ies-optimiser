@@ -2071,10 +2071,25 @@ USD 45,496,309.33 versus USD 45,392,767.65 pinned. Nuclear capacity is
 48.642916 MW versus 46.861402 MW pinned. All pinned fields, including
 the other capacity deltas, are retained in the packet.
 
-**Open fixture exception.** The current `examples/expected.json` retains
-its Phase 02 hash. The thermal pin requires owner-controlled recording
-in the designated reference environment and a clean wheel run. Carry the
-exception through later phase reviews until those checks pass.
+**Fixture exception at the Phase 03 handoff.** The fixture retained its
+Phase 02 hash and required owner-authorised recording in the designated
+reference environment and a clean wheel run.
+
+**CI fixture refresh.**
+
+GitHub Actions run 49129677265 failed in the installed-artifact checks at
+Phase 03. The owner authorised regenerating the fixture on macOS 27.2.1
+arm64 with Python 3.12.14, NumPy 2.0.2, OR-Tools 9.15.6755 and Pydantic
+2.13.5. The generator ran from the Phase 03 revision against its installed
+wheel. The thermal case now pins 87,601 constraints and an objective of
+USD 45,496,309.33 per year. Both electrical controls satisfy the existing
+reference tolerances. The installed-artifact assertions are unchanged.
+On macOS arm64, the wheel built from the Phase 03 source distribution
+reproduced the sole thermal failure with the original fixture. With the
+regenerated fixture, all 49 installed-artifact tests and native inspection
+passed for both that wheel and the Phase 04 review wheel. The local reports
+are under `runs/ci-49129677265.UWVsIW/`. The GitHub Actions matrix still
+requires a run against a commit containing the refreshed fixture.
 
 All six uncoupled annual cases and the two uncoupled synthetic controls
 compared `IDENTICAL` with Phase 02, with exact result payloads apart from
@@ -2086,3 +2101,64 @@ violations across the pre-fix thermal results and zero in both corrected
 sets. The verified phase-only patch, run matrices, hashes and supporting
 measurements are in `runs/evidence/phase-03-r1/`. The phase awaits
 independent review and owner acceptance.
+
+## 2026-12-13 — Phase 04 steam-cycle share
+
+The accepted starting commit was `7a8bab4` (Phase 03). Its run manifest
+verified before edits. The backend builds and editable thermodynamics
+executable match the Phase 03 environment. The generator model validates the
+optional `steam_share` as a finite fraction in `(0, 1]`. An omitted share
+uses one and retains the original case serialization and digest. An explicit
+share is preserved in result and replay documents and affects only a coupled
+turbine.
+
+The heat row is now `H ≤ σbF`, where `F = E + aH`. Its upper throughput
+row and the thermodynamic coefficients, fuel cost and emissions convention
+are unchanged. For `a = 0.1`, `b = 2` and `σ = 0.5`, the maximum 100 MW
+throughput supplies 100 MW heat with 90 MW electricity. The old 200 MW heat
+ceiling follows when the share is one.
+
+The local MED sensitivity uses `0.3333333333333333` for the CCGT and one
+for coal and nuclear. The separate input copy changes only these three
+fields. On CLP, base MED retains its existing cost to numerical precision.
+In capped MED, the objective increased by about USD 131,109.06 per year
+from USD 758,409,409.40 in the unit-share control to USD 758,540,518.47.
+CCGT heat fell from about 632.72 to 275.72 GWh, and nuclear heat rose from
+about 1,878.76 to 2,235.77 GWh. Both cases served the same electricity and
+water demand at the same carbon cap. The exact cost and capacity data,
+generator production and feasibility residuals are in the phase packet.
+The full-precision package runs provide the evidence. The earlier
+six-digit MPS comparison described in the phase brief is historical context.
+
+The focused suite passed 289 tests. The full development suite passed 808
+tests with the 10 existing skips for the standalone `thermo/sim.bin`
+helper. Type checks passed. The input and result schemas regenerated, and
+an actual Phase 01 run bundle still verified. The inherited thermal pin
+uses the original fixture hash and the Phase 03 open exception still
+requires owner-controlled recording and a clean wheel run.
+
+Both GLOP and CLP reached an optimum for both MED sensitivity cases.
+The sensitivity and control results passed accounting and the independent
+checks. The capped GLOP sensitivity reported optimal in this environment.
+For both unit-share controls and both sensitivity cases, the cross-engine
+objective differences passed the Phase 02 criterion and the tighter Step 1
+objective limit. The largest difference was about USD 0.000153 per year,
+in the base unit-share control. Capacity and emissions differences met the
+existing thresholds. The two CLP sensitivity repeats were identical to
+their initial results apart from provenance and solve time.
+
+The first execution stopped before all numerical and wheel checks returned
+statuses. The remaining cases ran with identical inputs and settings in
+fresh directories. The rebuilt wheel's isolated suite ran to completion
+with 48 passes and the same inherited Phase 03 thermal pin failure.
+Native inspection and the independent thermal invariant test passed.
+
+All eleven omitted-share default results, including the three synthetic
+scenarios, and all eight explicit-one annual controls exactly reproduced
+the accepted Phase 03 numerical payloads. The default cases also retained
+their original case hashes. The explicit controls add only the declared
+share fields when comparing the saved payloads. The consolidated default
+result set is `runs/candidate-p04-r1/default-glop-complete`. Its source
+capture mapping and hashes are in `runs/evidence/phase-04-r1/`, alongside
+the reversible patch, solver statuses, comparison reports and test logs.
+Independent review and owner acceptance are pending.

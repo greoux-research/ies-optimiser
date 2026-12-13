@@ -383,6 +383,9 @@ class Generator(_Model):
         '(bar)].', examples=[[564, 152]])
     condenser_pressure: Real = Field(0.0, alias='condenser_p', description='Cogeneration only: condenser '
                                      'pressure (bar).', examples=[0.05])
+    steam_share: PositiveFraction = Field(
+        1.0, description='Share of no-extraction electrical output produced by the steam cycle (0 < share <= 1). '
+        'Applies only when the generator supplies heat.', examples=[0.3333333333333333])
 
 
 class Storage(_Model):

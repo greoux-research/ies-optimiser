@@ -124,19 +124,20 @@ $$
 0 \le F \le \min(f, 1)c \quad (6)
 $$
 
-The extracted steam flow cannot exceed the inlet flow. Equations 3 and 4
-therefore limit useful heat by the actual throughput:
+The steam cycle can supply a fraction $\sigma$ of that electrical
+throughput. The optional generator input `steam_share` specifies this
+fraction in $(0,1]$ and defaults to one. The extracted steam flow cannot
+exceed the inlet steam flow:
 
 $$
-0 \le h \le bF \quad (7)
+0 \le h \le \sigma b F \quad (7)
 $$
 
-For non-negative electrical output, substituting $F=e+ah$ in Equation 7
-gives $e \ge (1/b-a)h$. The validated condition $ab<1$ makes the coefficient
-positive. As a result, producing useful heat requires some electrical
-output, which can be reported as surplus if final demand has already been
-met. Maximum heat is $b\min(f,1)c$. At that point electrical output is
-$(1-ab)\min(f,1)c$.
+Substituting $F=e+ah$ in Equation 7 gives $e \ge (1/(\sigma b)-a)h$.
+The validated conditions $ab<1$ and $0<\sigma\le1$ make the coefficient
+positive. Maximum useful heat is $\sigma b\min(f,1)c$. At that point
+electrical output is $(1-a\sigma b)\min(f,1)c$. Any electrical output
+above the final demand and other uses is reported as surplus.
 
 The variable production costs and emissions of coupled units continue to
 use $F$ with the existing electrical-equivalent factors. A turbine with no

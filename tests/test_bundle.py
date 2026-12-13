@@ -158,3 +158,29 @@ def test_run_command_reports_the_bundle_outcome_as_json(tmp_path, capsys, monkey
                         'bundle': str(directory), 'diagnostics': []}
     assert captured['options'] == {'hourly-coverage-floor': 0.9}
     assert captured['config'].hours == 8760
+
+
+def test_explicit_steam_share_survives_coupled_bundle_replay(tmp_path, monkeypatch):
+    from conftest import demand_x, p2x
+
+    monkeypatch.setattr(fcn, 'thermo', lambda *args, **kwargs: (0.1, 2.0, False))
+    unit = generator('steam', var=3, c_prod=100, kind='elec + ther', turbine=(290, 70), cond=0.05)
+    unit['steam_share'] = 0.5
+    case = api.to_canonical(system(
+        generators=[unit], p2xs=[p2x('med', 0, c_prod=100, c_strg=0, kind='elec + ther',
+                                     ther_use=1, sources=['steam'], temperature=80)],
+        xs=[demand_x('water', 100, ['med'], l_ns=(0, 0))]))
+    filename = tmp_path / 'source.json'
+    filename.write_text(json.dumps(case))
+    directory = tmp_path / 'bundle'
+    cfg = RunConfig(hours=1)
+    manifest = save_bundle(filename, directory, config=cfg)
+    assert read_bundle(directory) == manifest
+    replay_case = directory / 'inputs/case.json'
+    original = json.loads((directory / 'result.json').read_text())
+    replayed = api.solve(replay_case, config=cfg)
+    assert replayed.optimal and replayed.accounting_ok
+    assert replayed.objective == pytest.approx(300)
+    assert api.load_input(replay_case)['generator'][0]['steam_share'] == 0.5
+    assert original['generator'][0]['steam_share'] == 0.5
+    assert replayed.document['generator'][0] == original['generator'][0]

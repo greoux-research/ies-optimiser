@@ -180,3 +180,26 @@ def test_solver_version_serializes_and_can_be_absent_in_old_results():
     assert Result.model_validate(doc).root.provenance.solver_version is None
     doc['provenance']['solver_version'] = 1
     assert list(validator('result').iter_errors(doc))
+
+
+@pytest.mark.parametrize('value', [0, -0.5, 1.01, True, False, None, '0.5'])
+def test_steam_share_schema_rejects_invalid_values(value):
+    case = api.to_canonical(base())
+    result = api.solve(case, config=u.RunConfig(hours=H)).document
+    case['generator'][0]['steam_share'] = result['generator'][0]['steam_share'] = value
+    assert list(validator('input').iter_errors(case))
+    assert list(validator('result').iter_errors(result))
+
+
+def test_steam_share_survives_result_serialization_and_old_results_still_validate():
+    case = api.to_canonical(base())
+    document = api.solve(case, config=u.RunConfig(hours=H)).document
+    assert 'steam_share' not in document['generator'][0]
+    validator('result').validate(document)
+    assert Result.model_validate(document).root.generator[0].steam_share == 1
+    case['generator'][0]['steam_share'] = 1/3
+    validator('input').validate(case)
+    document = api.solve(case, config=u.RunConfig(hours=H)).document
+    validator('result').validate(document)
+    round_trip = Result.model_validate_json(Result.model_validate(document).model_dump_json())
+    assert round_trip.root.generator[0].steam_share == 1/3

@@ -440,3 +440,30 @@ def test_storage_model_documents_units():
     fields = Storage.model_fields
     assert 'MWh' in fields['capacity'].description
     assert fields['capacity'].alias == 'c_strg'
+
+
+@pytest.mark.parametrize(('value', 'code'), [
+    (0, 'value.out_of_range'), (-0.5, 'value.out_of_range'), (1.01, 'value.out_of_range'),
+    (float('inf'), 'value.not_finite'), (float('-inf'), 'value.not_finite'), (float('nan'), 'value.not_finite'),
+    (True, 'value.type'), (False, 'value.type'), ('0.5', 'value.type'), (None, 'value.null'),
+])
+def test_invalid_steam_share_is_refused(value, code):
+    case = canonical()
+    case['generator'][0]['steam_share'] = value
+    error = only(refusal(case))
+    assert (error.code, error.path) == (code, '/generator/0/steam_share')
+
+
+def test_canonical_conversion_preserves_explicit_steam_share_and_legacy_omission():
+    legacy = base()
+    model = api.parse_case(legacy)
+    assert model.generator[0].steam_share == 1
+    assert 'steam_share' not in api.to_canonical(model)['generator'][0]
+    for share in (1, 1/3):
+        case = copy.deepcopy(legacy)
+        case['generator'][0]['steam_share'] = share
+        doc = api.to_canonical(case)
+        assert doc['generator'][0]['steam_share'] == share
+        report = api.validate(doc, config=u.RunConfig(hours=H))
+        assert report.valid and report.case.generator[0].steam_share == share
+        assert api.to_canonical(report.case) == doc
