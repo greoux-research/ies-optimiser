@@ -284,13 +284,14 @@ Three conventions matter when reading results:
 
 - **Allocated cost is not product cost.**
   - `kpis.cost` and `accounts.resource_cost` allocate the whole system cost, including the processes' own plant, to demands in proportion to electricity-equivalent use. This is a convention, not a measurement.
-  - `tools/product_costs.py` costs a product directly instead: its plant plus its electricity and heat valued at the hourly `demand_marginal`.
+  - `tools/product_costs.py` reports dedicated fixed plant and store costs, process variable costs, and the electricity and heat each process consumes. It values electricity at the hourly electricity-balance `demand_match` and heat at the consuming process's own heat-balance `demand_match`. Both values hold the final-demand shortfall bounds fixed.
+  - The report shows direct costs per delivered unit and per gross produced unit. Shortage penalties are reported separately. A zero denominator or an unavailable required dual makes the corresponding unit cost unavailable. An inventory draw can make current-year production costs and delivered volume cover different periods.
   - Neither is a tariff.
 - **Surplus is not curtailment.**
   - `surplus` (on demands) and `heat_surplus` (on processes) are the hourly residuals of balance inequalities: supply beyond what was used. Its cost and emissions are reported as unallocated in `system`.
   - IES Optimiser does not report curtailment of renewable availability as such. Availability minus dispatch can be computed from `e_prod` and the availability profile.
 - **Duals are marginal values, not prices paid.**
-  - `demand_match` is the balance-row dual, with every bound held fixed.
+  - `demand_match` is the balance-row dual, with every bound held fixed. This is the dual used to value an extra unit of process electricity or heat at the selected optimum.
   - `demand_marginal` adds the reduced cost where unmet demand sits at a bound set by demand. It is a subgradient: exact except at breakpoints, where it is one valid value among several.
   - The carbon and reliability cap values are the duals of those caps, with `*_detail` records of what was observed.
 

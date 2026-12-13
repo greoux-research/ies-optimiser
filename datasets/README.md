@@ -27,9 +27,13 @@ bash tools/run_cases.sh runs/examples
 Case summaries compare **base** runs with **capped** runs: a carbon budget of
 50 kg CO₂ per MWh of electricity demand and at most 5% electricity unserved.
 Electricity costs are allocated resource costs per served MWh, excluding shortage
-penalties. Product costs use `tools/product_costs.py`: plant and storage costs plus
-energy valued at hourly electricity marginal values, not tariffs. Curtailment is
-unused available solar/wind generation, distinct from generated surplus.
+penalties. For new reports, `tools/product_costs.py` adds dedicated plant, store
+and process variable costs to electricity and heat valued at their hourly
+balance duals. It reports direct costs per unit delivered and per unit produced,
+with shortage penalties separate. The published figures based on the
+[September 2026 archive](../results/elec-grid-2026-09-26/) use the report's
+earlier convention. Curtailment is available solar or wind generation that was
+unused. Generated surplus is electricity dispatched beyond consumption.
 
 Profiles: demand derived from ENTSO-E; solar/wind from
 [Renewables.ninja](https://www.renewables.ninja/), licensed

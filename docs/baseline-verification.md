@@ -2162,3 +2162,47 @@ result set is `runs/candidate-p04-r1/default-glop-complete`. Its source
 capture mapping and hashes are in `runs/evidence/phase-04-r1/`, alongside
 the reversible patch, solver statuses, comparison reports and test logs.
 Independent review and owner acceptance are pending.
+
+## 2026-12-13 — Phase 05 direct product costing
+
+The clean starting commit `64b9050` contains the accepted Phase 04 work and
+the thermal fixture repair. Both earlier patches reverse-check against
+that commit. Phase 05 changes the standalone product-cost report and its
+tests and documentation. The model, package, inputs and result files
+retain their original hashes. The report was rerun on all eleven frozen
+Phase 04 results. The independent invariant checker passed on each.
+There was no new annual solve.
+
+The report values electricity used in production at the hourly electricity
+balance dual `demand_match`. It values consumed heat once at the process
+heat-balance dual. The existing final-demand marginal and system allocation
+remain available in the raw results. Dedicated fixed plant, fixed store,
+process variable and energy costs are shown separately in annual USD.
+Shortage penalties are separate from direct costs. The report distinguishes
+gross production from delivery and shows an explicit unavailable value when
+a denominator is zero or an energy dual is missing.
+
+The one-hour shortage case returned electricity balance and final-demand
+duals of 100 and 10 USD/MWh at all three process limits. The new report
+values production of 1, 0.5 and 0 units at 100, 50 and 0 USD, respectively.
+The first two cases both cost 100 USD per delivered unit. With zero
+production and delivery, both unit costs are unavailable.
+
+On the published September 2026 archive, direct hydrogen costs per
+delivered and produced kg were 3.752884 and 3.733250 USD in the base
+case, and 3.724903 and 3.660080 USD in the capped case. The MED heat
+contribution per delivered cubic metre increased from 0.398481 to
+0.470488 USD in the base case and from 0.505752 to 1.550004 USD in the
+capped case when the process heat dual replaced the electrical proxy.
+These published files are historical evidence. The Phase 04 run set
+provides the separate local regression reference.
+
+The focused suite passed 42 tests. The full development suite passed
+823 tests with 10 existing skips for the standalone `thermo/sim.bin`
+helper. Type, schema, example and whitespace checks passed. The Phase 04
+and CI-repair package files are outside this phase's scope. Their clean
+local wheel results remain recorded under the CI fixture refresh entry.
+
+Evidence, including full-precision values and old and new reports, is
+under `runs/evidence/phase-05-r1/`. The report-only reference manifest is
+`runs/candidate-p05-r1/reference-matrix.md`.

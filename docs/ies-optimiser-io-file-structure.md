@@ -285,7 +285,37 @@ PtX processes convert electricity, and sometimes heat, into products such as hyd
 - `x_supp` — hourly supply (Q/hour)
 - `heat_surplus` — hourly heat supplied beyond the process's requirement (MWh of heat); empty for a purely electric process.
 - `availability` — as for generators: `capacity_factor_requested`, `profile_peak`, `hours_above_nameplate`, `capacity_factor_effective`.
-- `shadow_prices["demand_match"]` — hourly shadow heat supply prices (\$/MWh of heat), the dual of this process's heat balance. Applies to thermally coupled processes only; a purely electric process (reverse osmosis, electrolysis) has no heat constraint and the series is empty. This is the price of *heat into the process*, and is distinct from the delivery price of the product itself, which is `shadow_prices["demand_match"]` on the corresponding demand object.
+- `shadow_prices["demand_match"]` — hourly shadow heat supply prices (\$/MWh of heat), the dual of this process's heat balance. Applies to thermally coupled processes only. A purely electric process (reverse osmosis, electrolysis) has an empty series. The product-demand object's `shadow_prices["demand_match"]` gives the dual of the product delivery balance.
+
+##### Direct product cost report
+
+`tools/product_costs.py` reads a saved solved result. It sums each contributing
+process's fixed production capacity cost, fixed storage capacity cost, and
+non-energy variable cost, then adds hourly valuation for the energy used in
+production. Electricity use is `x_prod * pow_use_elec_prod` and is valued at the
+electricity balance's `demand_match`. Heat use is `x_prod * pow_use_ther_prod`
+and is valued once at the process heat balance's `demand_match`. This calculation
+uses the process requirement and excludes unused heat. These marginal values
+depend on the selected optimum and can differ between equally optimal solves.
+`demand_marginal` remains the marginal value of final demand when its shortfall
+bound moves with it.
+
+The report shows annual requested demand, unmet demand, gross production,
+delivery (requested minus unmet), and surplus (store supply beyond delivery).
+Both unit costs use the same direct-cost total. `per_delivered_unit` divides by
+delivery and `per_produced_unit` divides by gross production. An old result with
+a material net inventory draw triggers a warning because deliveries include
+previously produced units. The shortage penalty is separate from direct costs.
+A unit cost with a zero denominator is `None` in the Python report.
+When a required hourly dual is missing or invalid, the affected energy cost
+and dependent totals are `None`, with a diagnostic. Zero use has zero cost.
+The CLI displays these undefined values as `unavailable`.
+
+The tool's existing Python report keys `plant`, `electricity`, `heat` and
+`direct` still divide by requested demand. The `plant` key still includes
+dedicated plant, store and process variable costs. Electricity, heat and direct
+costs now use the corrected valuations. `allocation_kpi` still echoes the
+saved KPI. The annual split is available under `annual_cost_usd`.
 
 ---
 
