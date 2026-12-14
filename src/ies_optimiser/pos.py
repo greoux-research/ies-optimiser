@@ -12,6 +12,16 @@ from ies_optimiser import pos_dmd
 from ies_optimiser import fcn as u
 
 
+def report_capacity(asset, field):
+    """Keep the reduced cost before replacing a capacity variable with its value."""
+    variable = asset[field]
+    if u.capaSetToBeOptimised(variable):
+        reduced_cost = variable.reduced_cost()
+        if math.isfinite(reduced_cost):
+            asset[field + '_reduced_cost'] = reduced_cost
+        asset[field] = variable.solution_value()
+
+
 def process(glop, s, opts, stat, emis_con, nspo_con, cfg):
 
 
@@ -44,9 +54,7 @@ def process(glop, s, opts, stat, emis_con, nspo_con, cfg):
 
         # --- gen['c_prod']
 
-        if u.capaSetToBeOptimised(gen['c_prod']):
-
-            gen['c_prod'] = gen['c_prod'].solution_value()
+        report_capacity(gen, 'c_prod')
 
         # --- gen['e_prod']
 
@@ -77,9 +85,7 @@ def process(glop, s, opts, stat, emis_con, nspo_con, cfg):
 
         # --- flx['c_strg']
 
-        if u.capaSetToBeOptimised(flx['c_strg']):
-
-            flx['c_strg'] = flx['c_strg'].solution_value()
+        report_capacity(flx, 'c_strg')
 
         # --- flx['e_strg']
 
@@ -172,9 +178,7 @@ def process(glop, s, opts, stat, emis_con, nspo_con, cfg):
 
         # --- p2x['c_prod']
 
-        if u.capaSetToBeOptimised(p2x['c_prod']):
-
-            p2x['c_prod'] = p2x['c_prod'].solution_value()
+        report_capacity(p2x, 'c_prod')
 
         # --- p2x['x_prod']
 
@@ -188,9 +192,7 @@ def process(glop, s, opts, stat, emis_con, nspo_con, cfg):
 
         # --- p2x['c_strg']
 
-        if u.capaSetToBeOptimised(p2x['c_strg']):
-
-            p2x['c_strg'] = p2x['c_strg'].solution_value()
+        report_capacity(p2x, 'c_strg')
 
         # --- p2x['x_strg']
 

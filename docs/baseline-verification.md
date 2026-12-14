@@ -2326,3 +2326,47 @@ closed runs and their reference manifest are under
 `runs/candidate-p08-r1/`. The default terminal closure remains
 enabled and the thermal fixture repair is retained in the starting
 commit.
+
+## 2026-12-14 — Phase 09 investment capacity bounds
+
+The clean starting commit `87e4526` contains the accepted Phase 08
+changes. Phase 09 reads optimised capacity reduced costs before the
+solver variables are replaced by scalar results. Only the result
+schema gains optional fields. The standalone capacity report checks
+the original case digest, classifies lower, upper, slack, coincident
+and fixed capacities, and reports headroom and the signed raw reduced
+cost. At an unambiguous active upper bound, a negative reduced cost
+gives the local saving from relaxing that limit. The interpretation
+depends on the selected optimum and the local basis.
+
+A one-hour limit of 1 MW gives USD 125 objective and a raw reduced
+cost of −75 USD/MW. Relaxing the upper limit to 1.01 MW in a separate
+input copy changes the objective to USD 124.25. The measured saving
+of 75 USD/MW agrees with the hand calculation and the report.
+The pre-edit and candidate numerical results agree for both runs.
+
+The four published capped studies chose 1,000 MW of wind and
+5,000 MWh of battery capacity at their upper limits. Their recovered
+inputs match the original recorded hashes. Those archived results
+lack reduced costs. The corrected capped electricity, hydrogen and
+RO cases retain those active limits. In corrected capped MED,
+wind is 894.781293 MW and the battery is 4,706.199290 MWh, leaving
+105.218707 MW and 293.800710 MWh of headroom respectively.
+
+All eight closed annual studies and three synthetic examples reached
+optimal on their first attempts. All pre-existing numerical fields
+were identical to Phase 08 apart from run provenance and solve time.
+The raw comparator output records the added reduced-cost fields.
+The strict comparison of existing fields and the independent checker
+passed all eleven cases. The focused run passed 63 tests. The full
+suite passed 872 with 10 existing standalone `thermo/sim.bin` skips.
+Type, generated-schema, examples and whitespace checks passed.
+
+The review packet is under `runs/evidence/phase-09-r1/`. The
+closed reruns and their comparison reference are under
+`runs/candidate-p09-r1/`. No original input was relaxed in place.
+
+The isolated macOS arm64 wheel packaged the exact regenerated schema.
+Its 49 installed-artifact tests and native executable inspection
+passed, including the accepted thermal fixture. The installed package
+also returned −75 USD/MW in the one-hour capacity smoke test.

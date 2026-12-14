@@ -260,3 +260,19 @@ def test_effective_availability_is_reported(horizon):
     # 12 h clipped to 1.0 and 12 h at 0.6 -> (12*1.0 + 12*0.6)/24 = 0.8
     assert a['capacity_factor_effective'] == pytest.approx(0.8)
     assert a['capacity_factor_effective'] < a['capacity_factor_requested']
+
+
+def test_reduced_costs_for_electric_and_product_storage_and_production():
+    import json
+    from ies_optimiser import RunConfig, solve as api_solve
+    from tools.capacity_bounds import capacity_bounds
+
+    spec = system(flexes=[flex('b', fix=2, soc_ini=0)],
+                  p2xs=[p2x('p', elec_use=0, fix_prod=3, fix_strg=4, soc_ini=0)])
+    result = api_solve(spec, config=RunConfig(hours=1))
+    assert result.optimal and result.accounting_ok
+    battery, plant, product_store = capacity_bounds(json.dumps(spec).encode(), result.document)
+    assert [r['capacity_field'] for r in (battery, plant, product_store)] == ['c_strg', 'c_prod', 'c_strg']
+    assert [r['unit'] for r in (battery, plant, product_store)] == ['MWh', 'Q/h', 'Q']
+    assert [r['active_side'] for r in (battery, plant, product_store)] == ['lower'] * 3
+    assert [r['raw_reduced_cost'] for r in (battery, plant, product_store)] == pytest.approx([2, 3, 4])

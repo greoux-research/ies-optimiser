@@ -145,6 +145,8 @@ class Availability(_Result):
 
 
 class GeneratorResult(m.Generator):
+    c_prod_reduced_cost: Optional[Real] = Field(None, description='Signed solver reduced cost of optimised '
+                                               'generation capacity (USD/MW for the modelled horizon).')
     e_prod: Series = Field(description='Hourly electricity output (MWh).')
     h_prod: Series = Field(description='Hourly heat output (MWh); empty unless the unit supplies heat.')
     a: Real = Field(description='Electricity forgone per unit of heat extracted; 0 unless the unit supplies heat.')
@@ -153,6 +155,8 @@ class GeneratorResult(m.Generator):
 
 
 class StorageResult(m.Storage):
+    c_strg_reduced_cost: Optional[Real] = Field(None, description='Signed solver reduced cost of optimised '
+                                               'energy capacity (USD/MWh for the modelled horizon).')
     e_strg: Series = Field(description='Hourly energy stored (MWh).')
     e_char: Series = Field(description='Hourly charge (MW).')
     e_disc: Series = Field(description='Hourly discharge (MW).')
@@ -165,6 +169,10 @@ class ProcessPrices(_Result):
 
 
 class ProcessResult(m.Process):
+    c_prod_reduced_cost: Optional[Real] = Field(None, description='Signed solver reduced cost of optimised '
+                                               'process capacity (USD/(Q/h) for the modelled horizon).')
+    c_strg_reduced_cost: Optional[Real] = Field(None, description='Signed solver reduced cost of optimised '
+                                               'product storage capacity (USD/Q for the modelled horizon).')
     x_prod: Series = Field(description='Hourly production (Q/h).')
     x_strg: Series = Field(description='Hourly store level (Q).')
     x_supp: Series = Field(description='Hourly delivery (Q/h).')

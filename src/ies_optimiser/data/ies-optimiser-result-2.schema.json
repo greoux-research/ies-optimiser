@@ -1204,6 +1204,18 @@
           "title": "Steam share",
           "type": "number"
         },
+        "c_prod_reduced_cost": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Signed solver reduced cost of optimised generation capacity (USD/MW for the modelled horizon).",
+          "title": "C prod reduced cost"
+        },
         "e_prod": {
           "description": "Hourly electricity output (MWh).",
           "items": {
@@ -1918,6 +1930,30 @@
           "title": "Initial state of charge",
           "type": "number"
         },
+        "c_prod_reduced_cost": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Signed solver reduced cost of optimised process capacity (USD/(Q/h) for the modelled horizon).",
+          "title": "C prod reduced cost"
+        },
+        "c_strg_reduced_cost": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Signed solver reduced cost of optimised product storage capacity (USD/Q for the modelled horizon).",
+          "title": "C strg reduced cost"
+        },
         "x_prod": {
           "description": "Hourly production (Q/h).",
           "items": {
@@ -2610,6 +2646,18 @@
           "description": "false forbids charging from the grid (a dam fed only by its catchment).",
           "title": "Charge allowed",
           "type": "boolean"
+        },
+        "c_strg_reduced_cost": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Signed solver reduced cost of optimised energy capacity (USD/MWh for the modelled horizon).",
+          "title": "C strg reduced cost"
         },
         "e_strg": {
           "description": "Hourly energy stored (MWh).",

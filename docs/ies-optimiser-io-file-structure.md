@@ -595,6 +595,38 @@ The solver object provides diagnostics for each optimisation run: status, run ti
 > them. When comparing the two, reconcile with
 > `system cost + shortage penalties = solver objective + fixed-capacity charges`.
 
+##### Investment capacity bounds
+
+Run `python tools/capacity_bounds.py ORIGINAL_CASE.json RESULT.json` for
+generator capacity (MW), electricity store capacity (MWh), process production
+capacity (Q/h), and product store capacity (Q). Here Q is the process's product
+unit. Use `--json` for the same rows as structured data. The report checks
+the case digest in result provenance to recover each original `c_prod` or
+`c_strg` decision. For older results with no canonical case digest, it checks
+the original input file's SHA-256.
+
+The report shows the solution, input lower and upper limits, and upper
+headroom (upper limit minus solution). Each side is assessed within
+`1e-5 + 1e-7 × max(1, |solution|, |bound|)`. Fixed capacities have no
+applicable headroom because their stated bounds constrain only optimised
+capacities. Coincident bounds and two separate bounds within tolerance
+of the same solution are indicated separately.
+
+Optimal results can include the optional `c_prod_reduced_cost` or
+`c_strg_reduced_cost` on optimised assets. These are signed solver
+reduced costs in USD per unit of capacity over the modelled horizon.
+At an unambiguous active upper bound, a negative reduced cost indicates
+a local objective saving per unit of extra upper capacity, shown as its
+positive magnitude. A positive signed reduced cost at a lower bound is
+the local cost of raising that lower limit. An upper-bound sign mismatch
+is flagged without a benefit estimate. An absent value is unavailable.
+Coincident or ambiguous sides carry no one-sided estimate.
+
+An active bound can have zero value. Reduced costs depend on the selected
+optimal basis and may change at a breakpoint or under degeneracy.
+Confirm a proposed change with a small one-at-a-time bound perturbation
+in a study copy before interpreting it as an investment saving.
+
 
 #### Run options and format-2 floor provenance
 

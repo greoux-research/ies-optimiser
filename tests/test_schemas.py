@@ -203,3 +203,21 @@ def test_steam_share_survives_result_serialization_and_old_results_still_validat
     validator('result').validate(document)
     round_trip = Result.model_validate_json(Result.model_validate(document).model_dump_json())
     assert round_trip.root.generator[0].steam_share == 1/3
+
+
+def test_capacity_reduced_costs_are_optional_result_only_fields():
+    result = solved_document()
+    fields = ('c_prod_reduced_cost', 'c_strg_reduced_cost')
+    validator('result').validate(result)
+    Result.model_validate(result)
+    assert any(field in result['p2x'][0] for field in fields)
+    older = copy.deepcopy(result)
+    for group in ('generator', 'flex', 'p2x'):
+        for asset in older[group]:
+            for field in fields:
+                asset.pop(field, None)
+    validator('result').validate(older)
+    Result.model_validate(older)
+    case = api.to_canonical(base())
+    case['generator'][0]['c_prod_reduced_cost'] = 1
+    assert list(validator('input').iter_errors(case))
