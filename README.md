@@ -1,6 +1,6 @@
 # IES Optimiser
 
-IES Optimiser (*Integrated Energy Systems Optimiser*) is a linear optimiser-based energy system modelling environment designed to support initial investigations such as options evaluation and trend analysis. It sizes and dispatches generators, storage and Power-to-X processes (electrolysis, desalination, cogeneration heat) over a year of hourly steps, with OR-Tools' GLOP solver.
+IES Optimiser (*Integrated Energy Systems Optimiser*) is a linear optimiser-based energy system modelling environment designed to support initial investigations such as options evaluation and trend analysis. It sizes and dispatches generators, storage and Power-to-X processes (electrolysis, desalination, cogeneration heat) over a year of hourly steps. OR-Tools GLOP is the default solver. The Python API also supports CLP through `RunConfig(solver='CLP')`.
 
 - [Modelling Approach](https://github.com/greoux-research/ies-optimiser/blob/main/docs/ies-optimiser-modelling-approach.md)
 - [Setup Guide](https://github.com/greoux-research/ies-optimiser/blob/main/docs/ies-optimiser-setup-guide.md)
@@ -78,8 +78,16 @@ Report problems at https://github.com/greoux-research/ies-optimiser/issues.
 ## Repository
 
 - **src/ies_optimiser** — the package: the API, the input and result models, their JSON Schemas, the command line, and the model; **thermo** — the C++ thermodynamics sources, built into the package by CMake; **ies_optimiser.py** — a launcher for `python ies_optimiser.py ...` in a checkout.
-- **examples** — the synthetic cases; **datasets** — four illustrative island cases (`tools/build_datasets.py`); **results** — the current verified results for them, with provenance.
-- **tests** — the development suite; **tests_installed** — the tests CI runs against each built wheel, outside the checkout; **tools** — builders, the result comparator, distribution and native-executable checks, the scenario runner (writing to the ignored **runs** folder) and `product_costs.py` (IES Optimiser's product cost KPI is an allocation, not a production cost).
+- **examples** — the synthetic cases. **datasets** contains four illustrative island cases (`tools/build_datasets.py`). **results** contains historical results with their original provenance.
+- **tests** — the development suite. **tests_installed** runs against installed wheels. **tools** includes builders, independent checks, a comparator, the scenario runner and reporting tools. The scenario runner writes to the ignored **runs** folder.
+
+Run the reporting tools from a source checkout. `product_costs.py` values
+inputs at hourly balance duals and distinguishes produced and delivered
+units. `cost_allocation.py` shows how dedicated and shared costs can be
+allocated alongside the saved pooled accounts. `storage_flows.py` shows
+the effect of removing simultaneous cycling on reported flows, losses and
+surplus. `capacity_bounds.py` pairs a result with its original case to
+show active capacity bounds and available reduced costs.
 
 Every result carries a `provenance` block recording the code, the digests of the input and of each profile it references, the options applied, and the solver and environment that produced it, and a `system.checks` block recording whether its balances and accounts reconcile. Results are reproducible only against a recorded environment: a different solver build may settle on a different vertex of the same optimal face, so hourly dispatch and surplus can differ between equally optimal results.
 

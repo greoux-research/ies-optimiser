@@ -141,8 +141,15 @@ Generated files are never edited by hand; regenerate them after changing their s
 ```bash
 python tools/generate_schemas.py      # src/ies_optimiser/data/*.schema.json, from src/ies_optimiser/models.py and results.py
 python tools/build_examples.py        # examples/, from the formulas in the script
-python tools/build_examples.py --record-expected   # examples/expected.json, in the reference environment only
+python tools/generate_schemas.py --check
+python tools/build_examples.py --check
 ```
+
+Only the maintainer records `examples/expected.json` in the designated
+reference environment, using `python tools/build_examples.py --record-expected`
+after reviewing complete proposed values. Compare all scenario values and
+recording metadata in the resulting diff. Repeat the isolated wheel suite
+after a fixture refresh.
 
 To re-solve the eight bundled configurations and compare them against another set of results:
 
@@ -163,6 +170,19 @@ python -m build                        # dist/ies_optimiser-<version>.tar.gz, th
 python tools/check_dist.py dist/*      # the artifacts hold exactly what they should
 python tools/inspect_native.py dist/*.whl   # the executable's platform, dependencies and minimum OS
 ```
+
+For an isolated wheel test, run the repository harness from a clean working
+directory and pass the absolute paths of the wheel and checkout. It
+installs the wheel into a fresh environment and records the installation,
+pytest results and native inspection.
+
+```bash
+python /path/to/checkout/tools/test_installed_wheel.py /path/to/built.whl \
+  --bundle /path/to/checkout --report /path/to/new-report
+```
+
+Add `--local-build` for a Linux host-built wheel when testing that artifact
+locally. Distributable Linux wheels still use the manylinux checks.
 
 A wheel is `py3-none-<platform>`: one per platform, for every supported Python. Building one needs a C++ compiler; CMake and Ninja come from PyPI. Cross-platform wheels are built by `.github/workflows/wheels.yml` with cibuildwheel, configured in `pyproject.toml` (`[tool.cibuildwheel]`); see [Supported Platforms](support-matrix.md).
 

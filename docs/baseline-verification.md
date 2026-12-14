@@ -2370,3 +2370,67 @@ The isolated macOS arm64 wheel packaged the exact regenerated schema.
 Its 49 installed-artifact tests and native executable inspection
 passed, including the accepted thermal fixture. The installed package
 also returned −75 USD/MW in the one-hour capacity smoke test.
+
+## Phase 10 r1 — integration and reference candidate (2026-12-14)
+
+The clean starting point was accepted Phase 09 at `e29c828`.
+Phase 10 reconciles the README and guides with the accepted solver,
+reporting and review procedures. The current installed documentation
+checks exercise the CLP example.
+
+A fresh editable build ran 38 API solves. The two approved engines
+covered all eight closed annual inputs, the three configurations of
+the two synthetic examples, and the separate unit-share and one-third
+MED studies. All solved on their first attempt, passed independent
+invariants and carried verified input, profile, package and native
+provenance. Eight annual runs through the repository CLI runner also
+passed and reproduced the default API output. All eleven default
+GLOP outputs and eight explicit GLOP annual outputs matched the
+accepted Phase 09 payloads apart from provenance and solve time.
+The 15 GLOP–CLP comparisons met both objective criteria and the
+capacity and binding-emissions limits. The largest absolute
+objective difference was USD 0.00015342235565185547.
+
+The separately capped MED sensitivity with CCGT steam share
+`0.3333333333333333` cost USD 758,540,518.47 on both engines to the
+cent, an increase of USD 131,109.06 over the unit-share control.
+The uncapped comparison had negligible objective differences.
+The capped GLOP sensitivity was optimal on its first attempt,
+so the earlier historical abnormal status was not reproduced.
+The bundled MED input remains the omitted-share case.
+
+The development suite passed 872, with 10 existing skips for the
+absent standalone `thermo/sim.bin`. The type, schema, examples and
+whitespace checks passed. Both isolated pre-recording suites passed
+50 tests and native inspection. The reference-dependency probe
+reproduced every saved value and recording field in all three
+fixture scenarios. Its thermal objective is USD 45,496,309.330318205
+and its three candidate raw results pass the independent checker.
+
+The review packet is under `runs/evidence/phase-10-r1/` and the
+dated candidate matrix is under `runs/candidate-p10-r1-2026-12-14/`.
+The packet includes the complete thermal values, separate phase-only
+and cumulative patches, and manifests. Owner review of the proposed
+reference values remains pending. The owner-controlled recording and
+the subsequent isolated wheel suite are Phase 10 hold items.
+
+### Phase 10 owner fixture designation and final wheel check
+
+The owner designated the existing `examples/expected.json` from
+`64b9050` as the fixture of record. Its SHA-256 remained
+`ba2c8d31de5c7c2e3eea39f09ae085f01a66be312637ec8a0d651380607263b9`.
+The working tree, Phase 09 HEAD and designated commit contained
+identical fixture bytes. The earlier reference probe matched all
+three scenarios and the recording metadata, so the owner retained
+the existing recording.
+
+A fresh source distribution and the wheel built from it passed
+the artifact contents checks. After designation, the full isolated
+wheel suite passed the same 50 tests as each pre-recording run,
+including all three numerical pins, with zero skips. Native
+inspection passed. The post-designation install used IES Optimiser
+2026.10.1, Python 3.12.14, NumPy 2.0.2, OR-Tools 9.15.6755 and
+Pydantic 2.13.5 on macOS 27.2.1 arm64. The fixture hash matched
+before and after the run. The Phase 10 evidence packet records
+all three wheel runs and the owner gate is ready for independent
+review.

@@ -242,13 +242,15 @@ record the closure flag and apply the same check when solving a new bundle.
 `RunConfig(solver='GLOP')` is the default. Select the compatible OR-Tools
 continuous linear backend CLP by passing a configuration to the Python API.
 
+<!-- tested -->
 ```python
 import ies_optimiser as ies
 
 config = ies.RunConfig(solver='CLP')
 result = ies.solve('examples/power-to-x-thermal/case.json', config=config)
-if result.optimal and result.accounting_ok:
-    ies.write_result(result, 'power-to-x-thermal-clp.json')
+assert result.optimal and result.accounting_ok
+assert result.document['provenance']['solver'] == 'CLP'
+ies.write_result(result, 'power-to-x-thermal-clp.json')
 ```
 
 Names are strings with surrounding whitespace stripped and are converted to
@@ -293,6 +295,13 @@ an explicit share on an electricity-only unit or a turbine without a heat
 consumer. These units use their normal electricity-only equations. An omitted
 field stays omitted in canonical and result documents, preserving existing
 case digests and bundles.
+
+The bundled MED input uses the default full steam share. To reproduce
+the separate one-third CCGT sensitivity, make a study copy and set the
+CCGT share to `0.3333333333333333`, with coal and nuclear shares set to
+one. Use the same input profiles and compare like-for-like base or capped
+policies. If the copy is saved elsewhere, set `profile_base` to the
+original profile directory.
 
 #### Results
 
@@ -361,6 +370,11 @@ Bundles created before solver selection default to GLOP. Verification reads the
 saved metadata without initialising a solver. A replay uses the locally installed
 backend and may return a different equally optimal dispatch. Bundle creation
 requires the packaged thermodynamics executable.
+
+For a battery without inflow, include `"inflow_profile": ""` in the
+case copy used for bundle creation. The current bundle preparation can
+raise a `KeyError` when that field is omitted. Direct validation and
+solve accept its omission.
 
 ---
 

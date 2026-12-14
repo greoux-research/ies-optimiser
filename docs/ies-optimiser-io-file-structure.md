@@ -571,7 +571,7 @@ Written into every result, identifying what produced it.
 - `thermo_binary` — the absolute path of the thermodynamics executable that ran: the one installed with the package (`ies_optimiser/_bin/ies-optimiser-thermo`), resolved through the package, never the working directory, unless `RunConfig.thermo_bin` overrides it. Its digest appears under the key `thermo/sim.bin`.
 - `thermo_binary_origin` — `packaged` or `override`.
 - `source_sha256`, `source_files_sha256` — a digest over every module of the running package (keyed `ies_optimiser/<module>.py`) and the thermodynamics executable (keyed `thermo/sim.bin`), with the per-file digests beside it. The version string is a label that two different trees can share; this identifies the code that actually ran, including the untracked binary that sets the cogeneration coefficients.
-- `solver`, `ortools` — the solver and its version. This matters: a different build may settle on a different vertex of the same optimal face, so two runs agreeing on cost can differ hour by hour.
+- `solver`, `solver_version`, `ortools` — the selected backend, its raw version banner when recorded, and the OR-Tools package version. Older results may omit the banner. Equally optimal runs can differ in hourly dispatch, so record the backend and build with any comparisons.
 - `numpy`, `python`, `platform`, `run_utc` — the rest of the environment, and when the run happened.
 
 ---
