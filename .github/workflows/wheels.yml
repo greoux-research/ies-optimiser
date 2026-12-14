@@ -163,18 +163,17 @@ jobs:
           name: installed-test-linux-x86_64-py${{ matrix.python }}
           path: report/
 
-  # macOS and Windows: a fresh virtual environment with PATH reduced to it; no
-  # checkout step, so no source tree exists on the runner.
+  # Intel macOS and Windows: a fresh virtual environment with PATH reduced to
+  # it and no source checkout.
   test-native:
     needs: [bundle, wheels]
     strategy:
       fail-fast: false
       matrix:
-        platform: [macos-x86_64, macos-arm64, windows-amd64]
+        platform: [macos-x86_64, windows-amd64]
         python: ["3.11", "3.12", "3.13", "3.14"]
         include:
           - {platform: macos-x86_64, os: macos-15-intel}
-          - {platform: macos-arm64, os: macos-15}
           - {platform: windows-amd64, os: windows-2022}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -196,6 +195,63 @@ jobs:
         if: always()
         with:
           name: installed-test-${{ matrix.platform }}-py${{ matrix.python }}
+          path: report/
+
+  # Share one hosted arm64 runner across Python versions to reduce queue
+  # pressure. The harness still creates a fresh environment for each version.
+  test-macos-arm64:
+    needs: [bundle, wheels]
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        id: python311
+        with:
+          python-version: "3.11"
+          update-environment: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        id: python312
+        with:
+          python-version: "3.12"
+          update-environment: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        id: python313
+        with:
+          python-version: "3.13"
+          update-environment: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        id: python314
+        with:
+          python-version: "3.14"
+          update-environment: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
+        with:
+          name: wheel-macos-arm64
+          path: dist
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
+        with:
+          name: test-bundle
+          path: bundle
+      - name: Test the wheel in isolation on each Python version
+        shell: bash
+        env:
+          PYTHON311: ${{ steps.python311.outputs.python-path }}
+          PYTHON312: ${{ steps.python312.outputs.python-path }}
+          PYTHON313: ${{ steps.python313.outputs.python-path }}
+          PYTHON314: ${{ steps.python314.outputs.python-path }}
+        run: |
+          failed=0
+          for minor in 11 12 13 14; do
+            interpreter="PYTHON3${minor}"
+            echo "::group::Python 3.${minor}"
+            "${!interpreter}" bundle/tools/test_installed_wheel.py dist --bundle bundle --report "report/py3.${minor}" || failed=1
+            echo "::endgroup::"
+          done
+          exit "$failed"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        if: always()
+        with:
+          name: installed-test-macos-arm64
           path: report/
 
   # The development suite (formulation, validation, API, thermodynamics domain)
@@ -228,7 +284,7 @@ jobs:
 
   # One status for branch protection and for the release step: everything above passed.
   gate:
-    needs: [bundle, sdist, wheels, test-linux, test-native, suite]
+    needs: [bundle, sdist, wheels, test-linux, test-native, test-macos-arm64, suite]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
