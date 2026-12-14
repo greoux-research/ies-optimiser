@@ -339,7 +339,7 @@ $$
 
 and likewise for each product, with the named processes' deliveries $x_\text{supp}$ on the left. The unmet demand $e_\text{ns}$ is penalised in the objective, and Equation 22 is what keeps it physical: it is demand not served, so it can be no larger than the demand. Without it, on the electricity balance a shortfall larger than demand would offset process consumption — shedding demand that never existed would power a process.
 
-The balances are inequalities, so supply may exceed demand. The excess is reported, hour by hour, as surplus; it is not an error, but output that no final demand takes carries cost and emissions that are reported as *unallocated* rather than attributed to any commodity. Each product's output must also belong to one demand: a process supplies at most one demand, since its delivery $x_\text{supp}$ enters that demand's balance whole.
+The balances are inequalities, so supply may exceed demand. The excess is reported hourly as surplus. Electricity surplus, unused heat and energy used by processes without an active product demand contribute to the unallocated electricity-equivalent share. The energy used to make surplus product for an active demand stays in that commodity's share. A process supplies at most one active demand because its delivery $x_\text{supp}$ enters that demand's balance whole.
 
 In linear optimisation problems, the constraints limit the feasible region in which the objective function is optimised.
 
@@ -352,6 +352,21 @@ to be operated; and the delivery rate of a PtX product is not limited by the
 production capacity, since delivery draws on the store.
 
 The objective function of IES Optimiser is a cost function that fully accounts for fixed (capital and O&M) and variable (primarily fuel) expenditures. Minimising this function identifies the optimal investment mix and operating schedule of system components subject to the defined constraints.
+
+The saved result pools all resource costs and allocates them using
+electricity-equivalent shares. The optional `tools/cost_allocation.py` report
+shows a second view alongside those accounts. Each process's fixed production
+and storage costs and non-energy variable costs follow its active product
+demand. A process without an active product demand leaves those costs
+unallocated. The same electricity-equivalent shares divide the remaining
+shared resource costs, including the unallocated share. If the shares are
+undefined, the shared pool is entirely unallocated and owned dedicated costs
+still follow their product. Shortage penalties are reported separately.
+
+This view apportions recorded system expenditure. The dedicated and shared
+amounts add up to resource cost. The separate `tools/product_costs.py` valuation
+uses the process's hourly electricity and heat balance duals to value its
+energy use.
 
 Every linear optimisation problem has an associated dual formulation. In IES Optimiser, the dual variables linked to the supply–demand balance constraints can be interpreted as shadow prices. These values quantify the marginal cost of supplying one additional unit of a given commodity while respecting all system constraints.
 

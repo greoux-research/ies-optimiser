@@ -17,7 +17,7 @@ Two input formats are read. A **canonical** input carries `"format_version": 1` 
 - Power is MW, energy is MWh; a PtX production capacity is Q per hour and a storage capacity is Q, where Q is m³ of water, kg of hydrogen or MWh of heat.
 - Fractions are fractions, not percentages: `capacity_factor`, `round_trip_efficiency`, `soc_ini` and `non-served-power-constraint` all take values in [0, 1].
 - Capacity set to `-1` is optimised; any other value pins it.
-- Demand balances are **inequalities**: supply must meet demand in each hour and may exceed it. Surplus is possible and is not itself an error. It is reported explicitly, hour by hour, as the residual of each balance (`surplus` on each demand, `heat_surplus` on each thermal process), and the cost and emissions of output that no final demand takes are reported as **unallocated** in the [system object](#system-object), so that allocated and unallocated quantities add up to the system totals.
+- Demand balances are **inequalities**. Supply may exceed served demand. The excess appears as `surplus` on demands and `heat_surplus` on thermal processes. The [allocation rules](#demand-objects) specify which energy contributes to the unallocated share.
 - **Optima need not be unique.** Where two dispatches cost the same — zero-cost units that can overproduce, equally priced units, storage that can be cycled either way — the solver returns one of them, and a different solver build may return another. Dispatch and surplus can therefore differ between equally optimal results; total cost, and every constraint, cannot. Positive variable costs alone do not guarantee uniqueness, and IES Optimiser adds no tie-breaking costs.
 
 ---
@@ -153,6 +153,25 @@ How surplus enters the convention, in full:
 | Storage losses (charge exceeding discharge) | reduce total output, so borne by every share |
 
 Shortage penalties are never part of resource cost, allocated or not.
+
+##### Optional dedicated and shared cost report
+
+`python tools/cost_allocation.py RESULT.ies-optimiser.json` reads an optimal
+result with valid accounting and prints annual USD side by side for the
+legacy pooled view and the dedicated/shared view. The report computes each
+process's dedicated cost from its fixed production and storage costs plus
+its non-energy variable cost on gross production. An active product demand
+owns the processes it names and receives their dedicated costs, including
+fixed costs in a year with zero output. Costs of unowned processes stay
+unallocated.
+
+The shared pool is system resource cost less all process dedicated costs.
+The report applies the saved electricity-equivalent shares to that pool,
+including the unallocated share. With undefined shares, the shared pool is
+unallocated. These calculations preserve signed costs. Allocated and
+unallocated resource costs reconcile to the saved total, with shortage
+penalties shown separately. Saved `kpis.cost`, `accounts.resource_cost`
+and the emissions accounts keep the legacy definitions above.
 
 ---
 

@@ -2206,3 +2206,44 @@ local wheel results remain recorded under the CI fixture refresh entry.
 Evidence, including full-precision values and old and new reports, is
 under `runs/evidence/phase-05-r1/`. The report-only reference manifest is
 `runs/candidate-p05-r1/reference-matrix.md`.
+
+## 2026-12-14 — Phase 06 dedicated and shared cost allocation
+
+The clean starting commit `71a2a19` contains the accepted Phase 05 report.
+The Phase 05 manifest points to the frozen Phase 04 matrix. The new
+standalone allocation report reads those same results and presents the
+saved pooled resource costs beside a dedicated/shared view. Each process's
+fixed production, fixed store and non-energy variable costs leave the
+shared pool once. An active owner receives its process costs. Orphan costs
+and the unused share of the shared pool stay unallocated. When the saved
+shares are undefined, the whole shared pool stays unallocated. Shortage
+penalties are listed separately. The saved cost KPIs, resource cost and
+emissions accounts retain their original definitions.
+
+The one-hour case with 90% electricity share, 10% water share, USD 100
+shared cost and USD 40 dedicated water cost reports USD 90 for electricity
+and USD 50 for water. The saved pooled costs are USD 126 and USD 14.
+In the published September 2026 RO base result, the dedicated expenditure
+is USD 33,504,520.86 and total water allocation is USD 51,419,404.42.
+The saved pooled water allocation is USD 18,919,025.44.
+
+The incremental comparison uses the frozen electricity-only control with
+the same policy for each product case. The four hydrogen and RO pairs
+match common inputs, profile hashes, run settings and hourly electricity
+service. Adding hydrogen increases annual system resource cost by USD
+3.719180 per extra kg delivered in the base case and USD 3.554770 capped.
+Adding RO increases it by USD 0.895191 per extra m³ delivered in the base
+case and USD 1.078251 capped. Shortage penalties are unchanged in these
+pairs. The two MED comparisons change three generators to cogeneration
+and are flagged as bundled scenario differences.
+
+All eleven frozen results passed independent invariants. Their raw hashes
+and the archived hashes verified before and after reporting. The independent
+reconciliation checked the hand case and both allocation views across all
+frozen and archived results. The focused run passed 41 tests and the full
+suite passed 833 tests, with 10 existing standalone `thermo/sim.bin` skips.
+Type, generated-schema, example and whitespace checks passed. This phase
+did not rerun the annual solver or change distribution files.
+
+The review packet is under `runs/evidence/phase-06-r1/`. The standalone
+report's reference manifest is `runs/candidate-p06-r1/reference-matrix.md`.
