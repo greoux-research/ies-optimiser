@@ -237,7 +237,7 @@ def validate(case: CaseLike, *, options: Optional[Mapping[str, Any]] = None,
     reporting every problem found), then the semantic checks of
     ies_optimiser/chk.py -- identifiers, references, topology, profiles
     (resolved exactly as solve() resolves them, then read and checked) and
-    hourly shortfall bounds -- and finally, with `thermodynamics`, the
+    hourly shortfall bounds and open-horizon initial stocks -- and finally, with `thermodynamics`, the
     cogeneration coefficients of every heat-supplying unit, which runs the
     thermodynamics executable (config.thermo_bin). A later stage runs only
     when the earlier ones passed.
@@ -327,6 +327,8 @@ def solve(case: CaseLike, *,
         thermodynamics executable installed with the package
         (ies_optimiser/_bin/ies-optimiser-thermo) with a 30 s timeout, profiles resolved
         against the input file's directory, and the GLOP solver.
+        Open horizons require initial inventory to be independent of storage
+        capacity decisions.
     source : path, optional
         The file the case came from, recorded (with its SHA-256) in the
         result's provenance; its directory is where relative profile paths
@@ -379,10 +381,10 @@ def solve(case: CaseLike, *,
     stat = {'time': time.time(), 'capa': 0, 'outp': 0, 'cons': 0}
 
     glop = _create_solver(cfg)
+    chk.define(glop, work, opts, stat, cfg)
     objective = glop.Objective()
     objective.SetMinimization()
 
-    chk.define(glop, work, opts, stat, cfg)
     eqs_p2x_1.define(glop, work, opts, stat, cfg)
     eqs_gen.define(glop, work, opts, stat, cfg)
     eqs_p2x_2.define(glop, work, opts, stat, cfg)

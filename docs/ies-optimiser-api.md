@@ -154,6 +154,7 @@ Every refusal is an `ies_optimiser.IesOptimiserError` holding `diagnostics`, a l
 | `identifier.duplicate`, `reference.unknown` | identifiers and references |
 | `topology.process_shared`, `topology.no_heat_source`, `topology.not_cogeneration`, `topology.heat_shared`, `cogeneration.parameters` | ownership and thermal topology |
 | `shortfall.exceeds_demand` | `l_ns[0]` above the demand of an hour (`hour` set) |
+| `storage.open_initial_stock` | an open run gives a store positive initial stock through a capacity decision; the path points to `soc_ini` in `flex` or `p2x` |
 | `profile.not_found`, `profile.unresolvable`, `profile.unreadable`, `profile.type`, `profile.dimensions`, `profile.length`, `profile.not_finite`, `profile.negative`, `profile.zero_sum` | profiles |
 | `thermo.failed` | no admissible cogeneration coefficients (`ThermoError`) |
 | `option.syntax`, `option.unknown`, `option.repeated` | run options on the command line |
@@ -208,6 +209,31 @@ else:
   - An invalid input, a missing profile or a thermodynamics failure raises an exception, and nothing is solved.
   - Infeasibility is `result.optimal == False` with a status, and the command line exits 1 after writing the result.
   - An accounting failure is `result.accounting_ok == False`, and the command line exits 3.
+
+##### Open storage horizons
+
+The default `RunConfig(storage_closes_the_year=True)` requires each store to
+end at its initial inventory. With `storage_closes_the_year=False`, both
+`validate` and `solve` reject an electric or product store with
+`c_strg = -1`, a positive upper bound in `l_strg`, and `soc_ini > 0`.
+All four bundled studies are affected in both base and capped configurations
+when run open as supplied. The battery triggers the check in each study.
+The hydrogen, RO and MED studies also have affected product stores.
+
+For a separate study copy, set `soc_ini = 0` on each optimised store if it
+physically starts empty. For a known existing store, specify its capacity and
+initial fraction directly. For example, `c_strg = 2` and `soc_ini = 0.5`
+represent one MWh of starting stock for an electric store or one unit for a
+product store. If the copied case still uses relative CSV paths, pass the
+original profile directory as `RunConfig(profile_base=...)`.
+
+An open run can draw down that fixed stock. For products, gross production
+is the sum of `x_prod`. Supply `x_supp` can include inventory produced
+before the horizon. For electricity, `e_disc` is discharge, and generation
+is recorded separately in `e_prod`. In either store, initial stock is
+`soc_ini * c_strg` and the last `e_strg` or `x_strg` entry gives final stock
+in the store's units. The difference is net inventory draw. Run bundles
+record the closure flag and apply the same check when solving a new bundle.
 
 ---
 

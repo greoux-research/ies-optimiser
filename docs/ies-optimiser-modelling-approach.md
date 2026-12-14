@@ -250,6 +250,17 @@ $$
 
 The bundled datasets mostly use $\text{soc}_\text{ini} = 0.5$, a half-full store. The efficiency must satisfy $0 < r_\text{strg} \le 1$: a value above one would create energy in every cycle.
 
+Equations 14 and 15 describe the default closed horizon. An explicit open
+horizon omits the terminal equality in Equation 15. In that case, validation
+requires the starting stock to be independent of capacity decisions.
+An optimised battery or product store that can have positive capacity must
+start empty. A store with a zero capacity upper bound holds zero stock at
+any initial fraction. A fixed existing store can start with known inventory
+and end at a lower level. This draw enters the energy or product balance as
+stock carried into the study. For an electric store, conversion losses and
+any natural inflow or spill also contribute to the difference between net
+inventory draw and net grid discharge.
+
 ##### Optional storage flow report
 
 `python tools/storage_flows.py RESULT.ies-optimiser.json` shows raw and

@@ -284,3 +284,17 @@ def test_an_explicit_null_is_refused(horizon, monkeypatch, capsys, path):
     node[key] = None
     out = refused(monkeypatch, capsys, s)
     assert path[-1] in out
+
+
+def test_open_initial_stock_reports_the_offending_store_index():
+    from ies_optimiser import api
+
+    case = base()
+    case['flex'].insert(0, flex('existing', c_strg=1))
+    report = api.validate(case, config=u.RunConfig(hours=24, storage_closes_the_year=False))
+    assert not report.valid
+    [diagnostic] = report.diagnostics
+    assert (diagnostic.code, diagnostic.layer, diagnostic.path, diagnostic.entity) == (
+        'storage.open_initial_stock', 'semantics', '/flex/1/soc_ini', 'b',
+    )
+    assert diagnostic.field == 'soc_ini' and diagnostic.hour is None

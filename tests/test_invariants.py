@@ -427,3 +427,27 @@ def test_provenance_matches_what_was_run(tmp_path):
         actual = pv['thermo_binary'] if rel == 'thermo/sim.bin' else os.path.join(PACKAGE, rel.split('/', 1)[1])
         assert digest == u.file_digest(actual), rel
     assert pv['thermo_binary'] == u.Thermo_bin and pv['thermo_binary_origin'] == 'packaged'
+
+
+def test_independent_checker_allows_draw_from_fixed_stores_in_open_horizon(tmp_path):
+    case = system(
+        flexes=[flex('existing-battery', c_strg=2, hours=1, rte=1)],
+        p2xs=[p2x('existing-process', elec_use=0, c_prod=0, c_strg=2)],
+        e_total=1, xs=[demand_x('water', 1, ['existing-process'])],
+    )
+    ok, doc = solve(case, config=u.RunConfig(hours=1, storage_closes_the_year=False))
+    assert ok and doc['system']['accounting_ok']
+    assert doc['flex'][0]['e_strg'] == doc['p2x'][0]['x_strg'] == [0]
+    assert doc['provenance']['storage_closes_the_year'] is False
+    path = tmp_path / 'result.json'
+    checker = os.path.join(ROOT, 'tools', 'check_invariants.py')
+    for closed in (False, True):
+        doc['provenance']['storage_closes_the_year'] = closed
+        path.write_text(json.dumps(doc))
+        result = subprocess.run([sys.executable, checker, str(path)], capture_output=True, text=True)
+        if closed:
+            assert result.returncode == 1, result.stdout
+            assert 'existing-battery: year not closed' in result.stdout
+            assert 'existing-process: year not closed' in result.stdout
+        else:
+            assert result.returncode == 0, result.stdout

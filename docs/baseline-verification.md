@@ -2281,3 +2281,48 @@ checker passed all eleven frozen results. No annual solve or package
 build was needed. The review packet and report-only reference manifest
 are under `runs/evidence/phase-07-r1/` and
 `runs/candidate-p07-r1/reference-matrix.md`.
+
+## 2026-12-14 — Phase 08 initial stock in open horizons
+
+The clean starting commit `6aca77f` contains the accepted Phase 07
+report. The owner explicitly approved refusing all eight bundled runs
+in an open horizon after reviewing the compatibility impact. Each
+bundled battery has optimised capacity and a 50% initial stock.
+Hydrogen and RO also optimise product stores with 50% initial stock.
+MED's product store starts at 100%.
+
+Before the edit, one-hour cases with zero production delivered one
+unit of electricity or product by buying two units of capacity for
+USD 2. At 50% initial stock the new capacity supplied one unit of
+inventory. With the default closure the same cases incurred a
+USD 10 shortage penalty and built no store.
+
+In an open horizon the shared semantic check now rejects a store
+with optimised capacity, a positive upper bound, and positive
+`soc_ini`. Validation and solve return `storage.open_initial_stock`
+at the store's `soc_ini` before model construction. The default
+closed equations and the bundled inputs retain their original
+values. In separate zero-stock study copies all eight open variants
+validate. In fixed-existing-store one-hour copies, one unit of known
+initial stock was delivered from inventory with zero production.
+The open-horizon independent checker accepted both results.
+
+The eight closed annual results and three synthetic results were
+rerun using default GLOP. All returned optimal, matched the accepted
+Phase 04 result payloads exactly apart from provenance and solve
+time, and passed the independent checker. The focused run passed
+211 tests. The full suite passed 865 with 10 existing standalone
+`thermo/sim.bin` skips. Type, generated-schema, examples and
+whitespace checks passed.
+
+The bundle configuration test verifies refusal and fixed-stock replay
+with an explicitly empty `inflow_profile`. Omitting the optional
+field can still raise a pre-existing `KeyError` during bundle
+preparation, reproduced on the starting commit in both closure modes.
+The bundle implementation remains outside this phase.
+
+The review packet is under `runs/evidence/phase-08-r1/`. The new
+closed runs and their reference manifest are under
+`runs/candidate-p08-r1/`. The default terminal closure remains
+enabled and the thermal fixture repair is retained in the starting
+commit.

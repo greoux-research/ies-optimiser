@@ -317,3 +317,61 @@ def test_provenance_identifies_the_case_solved_not_only_its_source(tmp_path):
     assert in_memory['source_matches_case'] is None and in_memory['case_sha256'] == as_edited['case_sha256']
     canonical = api.solve(api.to_canonical(case), config=config).document['provenance']
     assert canonical['case_sha256'] == as_file['case_sha256']            # a legacy case and its canonical form
+
+
+def _no_production_inventory(section, **capacity):
+    if section == 'flex':
+        return system(flexes=[flex('battery', fix=1, hours=1, rte=1, charge_allowed=False, **capacity)],
+                      e_total=1, e_kwargs={'var_cost_ns': 10})
+    return system(p2xs=[p2x('process', elec_use=0, c_prod=0, fix_strg=1, **capacity)],
+                  xs=[demand_x('water', 1, ['process'], var_cost_ns=10)])
+
+
+@pytest.mark.parametrize('section', ['flex', 'p2x'])
+def test_open_capacity_cannot_supply_initial_inventory(section, monkeypatch):
+    cfg = u.RunConfig(hours=1, storage_closes_the_year=False)
+    case = _no_production_inventory(section, l_strg=(0, 10))
+    before = copy.deepcopy(case)
+
+    def unexpected_model(*args, **kwargs):
+        pytest.fail('an unsafe open case must be refused before constructing the model')
+
+    monkeypatch.setattr(api.eqs_p2x_1, 'define', unexpected_model)
+    report = api.validate(case, config=cfg)
+    assert not report.valid and report.stages['semantics'] == 'failed'
+    with pytest.raises(InputError) as error:
+        api.solve(case, config=cfg)
+    assert error.value.diagnostics == report.diagnostics
+    [diagnostic] = report.diagnostics
+    assert diagnostic.code == 'storage.open_initial_stock'
+    assert diagnostic.path == f'/{section}/0/soc_ini'
+    assert case == before
+
+
+@pytest.mark.parametrize('section', ['flex', 'p2x'])
+@pytest.mark.parametrize(('capacity', 'open_horizon', 'served', 'stock_draw'), [
+    ({'c_strg': 2}, True, 1, 1),
+    ({'soc_ini': 0, 'l_strg': (0, 10)}, True, 0, 0),
+    ({'l_strg': (0, 0)}, True, 0, 0),
+    ({'l_strg': (0, 10)}, False, 0, 0),
+])
+def test_valid_inventory_policies(section, capacity, open_horizon, served, stock_draw):
+    cfg = u.RunConfig(hours=1, storage_closes_the_year=False) if open_horizon else u.RunConfig(hours=1)
+    case = _no_production_inventory(section, **capacity)
+    assert api.validate(case, config=cfg).valid
+    result = api.solve(case, config=cfg)
+    assert result.optimal and result.accounting_ok and result.document['generator'] == []
+    assert result.document['provenance']['storage_closes_the_year'] is not open_horizon
+    [store] = result.document[section]
+    initial = store['c_strg'] * store['soc_ini']
+    if section == 'flex':
+        demand = result.document['demand']['e']
+        assert store['e_char'] == [0] and store['e_disc'] == [served]
+        final = store['e_strg'][-1]
+    else:
+        demand = result.document['demand']['x'][0]
+        assert store['x_prod'] == [0] and store['x_supp'] == [served]
+        final = store['x_strg'][-1]
+    assert initial - final == pytest.approx(stock_draw)
+    assert demand['accounts']['served_demand'] == pytest.approx(served)
+    assert demand['accounts']['shortage_penalty'] == pytest.approx(10 * (1 - served))

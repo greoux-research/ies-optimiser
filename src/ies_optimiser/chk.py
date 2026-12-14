@@ -21,6 +21,7 @@ document built from a validated model (formats.internal_document) and check:
   and holds exactly `hours` finite, non-negative values that are not all zero;
 * hourly shortfall bounds: l_ns[0] does not exceed the demand of any hour;
 * hourly electricity coverage floor: the lower shortfall bound respects the floor;
+* open horizons: optimised storage capacity cannot supply positive initial stock;
 * optionally, thermodynamics: the cogeneration coefficients of every
   heat-supplying unit can be obtained and are admissible (runs the packaged
   thermodynamics executable, ies_optimiser/_bin/ies-optimiser-thermo, or RunConfig.thermo_bin).
@@ -289,6 +290,20 @@ def cogeneration(gen: Dict[str, Any], p2x: Dict[str, Any], cfg: u.RunConfig,
     return a, b
 
 
+def open_storage(s: Dict[str, Any], cfg: u.RunConfig) -> None:
+    """Keep initial inventory independent of capacity decisions in open runs."""
+    if cfg.storage_closes_the_year:
+        return
+
+    for section in ('flex', 'p2x'):
+        for n, store in enumerate(s[section]):
+            if store['c_strg'] == -1 and store['l_strg'][1] > 0 and store['soc_ini'] > 0:
+                u.fail(store['iden'], 'open horizons require zero initial stock for optimised storage '
+                       'that can have positive capacity. Set soc_ini to zero or specify known existing '
+                       'capacity with c_strg.', field='soc_ini', code='storage.open_initial_stock',
+                       path=pointer(section, n, 'soc_ini'))
+
+
 def validate(s: Dict[str, Any], opts: Mapping[str, Any], cfg: u.RunConfig = u.RunConfig(),
              thermodynamics: bool = False) -> None:
 
@@ -306,6 +321,8 @@ def validate(s: Dict[str, Any], opts: Mapping[str, Any], cfg: u.RunConfig = u.Ru
     topology(s)
 
     shortfalls(s, cfg, opts)
+
+    open_storage(s, cfg)
 
     if thermodynamics:
 

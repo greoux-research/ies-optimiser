@@ -184,3 +184,40 @@ def test_explicit_steam_share_survives_coupled_bundle_replay(tmp_path, monkeypat
     assert api.load_input(replay_case)['generator'][0]['steam_share'] == 0.5
     assert original['generator'][0]['steam_share'] == 0.5
     assert replayed.document['generator'][0] == original['generator'][0]
+
+
+@pytest.mark.parametrize('unsafe_section', ['flex', 'p2x', None])
+def test_open_inventory_bundle_config_and_replay(tmp_path, unsafe_section):
+    from ies_optimiser.errors import InputError
+    from conftest import demand_x, flex, p2x
+
+    case = system(
+        flexes=[flex('battery', c_strg=-1 if unsafe_section == 'flex' else 2, rte=1, hours=1,
+                     charge_allowed=False, inflow_profile='')],
+        p2xs=[p2x('process', elec_use=0, c_prod=0, c_strg=-1 if unsafe_section == 'p2x' else 2)],
+        e_total=1, xs=[demand_x('water', 1, ['process'])],
+    )
+    path = tmp_path / 'case.json'
+    path.write_text(json.dumps(api.to_canonical(case)))
+    bundle_dir = tmp_path / 'bundle'
+    cfg = RunConfig(hours=1, storage_closes_the_year=False)
+    if unsafe_section is not None:
+        with pytest.raises(InputError) as error:
+            save_bundle(path, bundle_dir, config=cfg)
+        [diagnostic] = error.value.diagnostics
+        assert diagnostic.code == 'storage.open_initial_stock'
+        assert diagnostic.path == f'/{unsafe_section}/0/soc_ini'
+        assert not bundle_dir.exists()
+        return
+
+    manifest = save_bundle(path, bundle_dir, config=cfg)
+    assert read_bundle(bundle_dir) == manifest and manifest['outcome'] == 'success'
+    options = json.loads((bundle_dir / 'inputs/options.json').read_text())
+    saved_cfg = json.loads((bundle_dir / 'inputs/config.json').read_text())
+    stored = json.loads((bundle_dir / 'result.json').read_text())
+    replayed = api.solve(bundle_dir / 'inputs/case.json', options=options, config=RunConfig(**saved_cfg))
+    assert replayed.optimal and replayed.accounting_ok
+    assert saved_cfg['storage_closes_the_year'] is False
+    assert replayed.document['provenance']['storage_closes_the_year'] is False
+    assert replayed.document['flex'][0]['e_disc'] == stored['flex'][0]['e_disc'] == [1]
+    assert replayed.document['p2x'][0]['x_supp'] == stored['p2x'][0]['x_supp'] == [1]
