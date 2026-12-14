@@ -124,10 +124,9 @@ $$
 0 \le F \le \min(f, 1)c \quad (6)
 $$
 
-The steam cycle can supply a fraction $\sigma$ of that electrical
-throughput. The optional generator input `steam_share` specifies this
-fraction in $(0,1]$ and defaults to one. The extracted steam flow cannot
-exceed the inlet steam flow:
+The optional generator input `steam_share` specifies the fraction $\sigma$
+of inlet steam flow available for extraction. It is in $(0,1]$ and defaults
+to one. The limit on delivered heat is:
 
 $$
 0 \le h \le \sigma b F \quad (7)
@@ -138,6 +137,12 @@ The validated conditions $ab<1$ and $0<\sigma\le1$ make the coefficient
 positive. Maximum useful heat is $\sigma b\min(f,1)c$. At that point
 electrical output is $(1-a\sigma b)\min(f,1)c$. Any electrical output
 above the final demand and other uses is reported as surplus.
+
+For a worked limit, let $a=0.1$, $b=2$, $c=100$ MW, $f=1$ and
+$\sigma=0.5$. At the maximum $h=100$ MW, $F=100$ MW and $e=90$ MW.
+The bundled MED input omits the share. The one-third CCGT sensitivity in
+the [Phase 10 record](baseline-verification.md#phase-10-r1--integration-and-reference-candidate-2026-12-14)
+uses a separate input copy.
 
 The variable production costs and emissions of coupled units continue to
 use $F$ with the existing electrical-equivalent factors. A turbine with no
@@ -168,7 +173,7 @@ $$
 k_{\text{var},h} = a \times k_\text{var} \quad (10)
 $$
 
-Figures 3 and 4 illustrate the variation of coefficients $a^{-1}$ and $b$ with steam extraction temperature for two power generation technologies: nuclear and fossil fuel-based power plants.
+Figures 3 and 4 illustrate the native coefficient calculation before an optional steam-share limit is applied. They show the variation of coefficients $a^{-1}$ and $b$ with steam extraction temperature for two power generation technologies: nuclear and fossil fuel-based power plants.
 
 <div align="center">
 <img src="assets/a-vs-t.png" width="480px" alt="Coefficient a⁻¹ vs Steam Extraction Temperature">

@@ -1,18 +1,24 @@
 # AGENTS.md — guide for coding assistants working on IES Optimiser
 
-## Modelling a user's study
+## Using the installed model for a study
 
-When asked to use IES Optimiser, read `src/ies_optimiser/assistant-guide.md`
-in a checkout, or run `ies-optimiser guide` with an installed package. Work on the
-user's case in their workspace. Inspect `ies-optimiser schema input` and
-`ies-optimiser schema options`, validate with `--json`, and use
-`ies-optimiser run CASE.json --output NEW_DIRECTORY --json` when a portable
-result is needed. Check it with `ies-optimiser verify NEW_DIRECTORY --json`.
-Read the run outcome and accounting checks before reporting numbers. Do not
-invent source data or change a failed study's assumptions without the user's
-direction. The rest of this file governs changes to the package's own code.
+Start with `ies-optimiser guide`, or read
+[`src/ies_optimiser/assistant-guide.md`](src/ies_optimiser/assistant-guide.md)
+in the checkout. The installed guide is self-contained and applies to
+assistants and people working with supplied study data. Work on fresh copies,
+inspect version and schemas, validate, and check status, accounting and
+provenance before drawing conclusions. If execution is unavailable, label the
+work as preparation. Obtain permission before sharing case files or paths.
 
-IES Optimiser is a linear energy-system optimiser (OR-Tools GLOP, 8760 hourly steps) with a small C++ thermodynamics executable. Read `docs/ies-optimiser-modelling-approach.md` before touching equations, and `docs/ies-optimiser-api.md` before touching inputs, validation or results.
+## Maintaining the repository
+
+The instructions below govern changes to IES Optimiser itself. Preserve its
+continuous hourly LP and the packaged C++ thermodynamics contract. Read the
+[modelling equations](docs/ies-optimiser-modelling-approach.md) before touching
+the model and the [API guide](docs/ies-optimiser-api.md) before touching inputs,
+validation or results. Work within the owner's phase and path authorisation.
+Only the owner accepts work, records reference fixtures, commits accepted
+phase changes or authorises release actions.
 
 ## Layout and public API
 
@@ -37,9 +43,9 @@ Regenerate, never hand-edit: `python tools/generate_schemas.py` (after changing 
 ## Invariants to preserve
 
 - The formulation is continuous and linear. Do not add integer variables, tie-breaking costs or heuristics, and do not change equations, input numerical values, solver settings or profile conventions as a side effect of other work.
-- Demand balances are inequalities; surplus is reported, not forbidden. Storage closes the year at `soc_ini`. `-1` capacity means "optimise". `l_ns` bounds unmet demand in each hour, capped by that hour's demand.
+- Demand balances are inequalities; surplus is reported, not forbidden. Storage closes the year at `soc_ini` by default. In an open horizon, optimisable storage that can have positive capacity requires zero opening stock. `-1` capacity means "optimise". `l_ns` bounds unmet demand in each hour, capped by that hour's demand.
 - Profiles supply shape only (rescaled to `capacity_factor` or `total`); relative profile paths resolve against the input file's directory or an explicit `--profile-base`, never the working directory.
-- The thermodynamics executable prints six significant digits; its domain checks, exit codes and the Python timeout are part of the contract. Cogeneration requires `0 < a < 1`, `b > 0`, `a*b < 1`.
+- The thermodynamics executable prints six significant digits; its domain checks, exit codes and the Python timeout are part of the contract. Cogeneration requires `0 < a < 1`, `b > 0`, `a*b < 1`. Its extraction limit uses inlet throughput and the optional steam share, which defaults to one. GLOP is the default solver. CLP is selected through the Python API.
 - Input models are the only structural validator; semantic rules live in `chk.py`. Diagnostics codes and JSON Pointer paths are public contract; hours are zero-based.
 - Importing `ies_optimiser` has no side effects; the API never mutates its inputs and writes nothing except through `write_result`.
 

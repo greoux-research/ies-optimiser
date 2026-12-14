@@ -5,7 +5,12 @@ The same electricity system plus multi-effect distillation (1.5 kWh electricity 
 Input: [elec-grid+power-to-water-med.json](elec-grid+power-to-water-med.json); profiles: `dmnd.csv`, `solr.csv`, `wind.csv`.
 See [case conventions and running instructions](../README.md).
 
-## Illustrative results
+## September 2026 archived results
+
+These figures retain the assumptions and reporting conventions of the
+[September 2026 archive](../../results/elec-grid-2026-09-26/). For current
+execution instructions, see the [dataset guide](../README.md). The archive
+predates the turbine inlet-flow limit and the optional steam-share setting.
 
 | Capacity / electricity generation | Base (MW / GWh) | Capped (MW / GWh) |
 |---|---:|---:|

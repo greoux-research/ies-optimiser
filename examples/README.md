@@ -15,9 +15,18 @@ is taken from the datasets in `datasets/` or any other source. The examples
 are covered by the repository's MIT licence. They illustrate the model; they
 describe no real system.
 
-    ies-optimiser validate examples/power-to-x-thermal/case.json
-    ies-optimiser examples/electricity-storage/case.json carbon-constraint=150
+Run from a directory holding a fresh copy of the `examples/` folder.
+The direct command writes a result beside the copied case.
 
-`expected.json` holds the reference results the tests compare against, with
-the environment that produced them (`python tools/build_examples.py
---record-expected`).
+<!-- tested -->
+```bash
+ies-optimiser validate examples/power-to-x-thermal/case.json --json
+ies-optimiser examples/electricity-storage/case.json carbon-constraint=150
+```
+
+Check the solver status, accounting and provenance before interpreting a
+result. Run `ies-optimiser guide` for the installed study workflow.
+
+`expected.json` holds the owner-recorded fixture and its environment. Its
+three pinned scenarios are checked by the installed wheel tests. Only the
+owner records a replacement in the designated reference environment.

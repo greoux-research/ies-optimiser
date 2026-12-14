@@ -33,11 +33,17 @@ repository-relative paths is run:  ies-optimiser old.json --profile-base /path/t
 It is not a model option: it does not enter the result's file name or the
 model, and is recorded in the result's provenance (profile_resolution).
 
-With --json, validate prints exactly one JSON document on stdout; everything
-else (logs, diagnostics in text form) goes to stderr.
+Use the installed guide and schemas to prepare a study. Validate with the
+same options before solving. The CLI uses the default GLOP solver. Run on a
+fresh case copy: the direct solve writes beside the input and may replace an
+existing result. Bundle verification checks saved integrity and consistency.
+Check balances and accounts separately before comparing results.
+
+With --json, validate, run and verify emit machine-readable outcomes on stdout.
+Inspect the exit status and outcome before using any numbers.
 
 Run options:
-    carbon-constraint: kg CO2eq per MWh of annual electricity demand.
+    carbon-constraint: kg CO2eq per MWh of annual primary electricity demand.
     non-served-power-constraint: cap on annual unmet electricity, as a share.
     hourly-coverage-floor: minimum share of each hour's electricity demand served;
         scalar, CSV path or comma-separated list, values in [0, 1] used as given.
@@ -46,7 +52,8 @@ Run options:
 
 Exit status:
     0  solve: optimal and every accounting check passed (result written);
-       validate: valid; schema, --help, --version: printed
+       run: bundle written and successful; verify: saved bundle verified
+       validate: valid; schema, guide, --help, --version: printed
     1  input, options, profiles, configuration or thermodynamics refused
        (nothing written), or the solve did not reach an optimal solution
        (result written, status inside); validate: invalid

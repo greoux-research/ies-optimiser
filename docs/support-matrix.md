@@ -1,6 +1,9 @@
 # Supported Platforms
 
-> **Current verification status (2026-09-27):** `2026.9.0` is published on PyPI. Before release, every platform and Python version above was built and tested on GitHub for its commit, `c23fd8b`; after release, it was installed from PyPI and tested on all four platforms, with Python 3.11 and 3.14. See [Baseline Verification](baseline-verification.md).
+This table lists distribution targets. The accepted Phase 10 integration
+wheel was verified locally on macOS arm64 with Python 3.12.14. See the
+[verification record](baseline-verification.md) for tested revisions and
+environments.
 
 IES Optimiser is distributed as one wheel per platform (`py3-none-<platform>`: the package and its compiled thermodynamics executable, for every supported Python) and a source distribution, all published on PyPI as `ies-optimiser`.
 
@@ -23,7 +26,7 @@ Every combination above is built and tested by `.github/workflows/wheels.yml`: t
 | 32-bit platforms | No OR-Tools wheels. |
 | Free-threaded Python (3.13t, 3.14t) | OR-Tools has free-threaded wheels for Linux only, and IES Optimiser is untested there. |
 | Python 3.10 and earlier | Below IES Optimiser's stated minimum (3.11). |
-| Python 3.15 | Not yet stable; to be added when OR-Tools publishes wheels for it. |
+| Python 3.15 and later | Outside the configured verification matrix. |
 
 The source distribution builds on other platforms where a C++ compiler and wheels (or builds) of NumPy, OR-Tools and Pydantic exist; such builds are not tested.
 

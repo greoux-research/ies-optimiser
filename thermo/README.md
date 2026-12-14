@@ -12,6 +12,11 @@ It is built into the Python package by CMake (`CMakeLists.txt` at the repository
 bash build.sh        # macOS, Linux  (build.bat on Windows)
 ````
 
+The packaged binary is a package resource. The standalone examples below
+assume the executable is on your path or you substitute its full path. The
+optimiser uses these coefficients in the turbine throughput and steam
+extraction limits described in the [modelling guide](../docs/ies-optimiser-modelling-approach.md#generators).
+
 ## Usage
 
 ````

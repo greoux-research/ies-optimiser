@@ -1,6 +1,6 @@
 """The documented examples work against the installed package.
 
-Code blocks in README.md, docs/ies-optimiser-api.md and docs/ies-optimiser-setup-guide.md that are preceded
+Code blocks in the root and examples READMEs and the API and setup guides that are preceded
 by the line '<!-- tested -->' are run here, from a directory holding a copy of
 examples/: Python blocks as scripts, shell blocks line by line (each 'ies-optimiser ...'
 or 'python -m ies_optimiser ...' command must exit 0).
@@ -17,17 +17,17 @@ import pytest
 
 from conftest import BUNDLE, EXAMPLES, console
 
-DOCS = [os.path.join(BUNDLE, 'README.md')] + [os.path.join(BUNDLE, 'docs', n) for n in ('ies-optimiser-api.md', 'ies-optimiser-setup-guide.md')]
+DOCS = ('README.md', 'examples/README.md', 'docs/ies-optimiser-api.md', 'docs/ies-optimiser-setup-guide.md')
 BLOCK = re.compile(r'^<!-- tested -->\s*\n```(\w+)\n(.*?)^```', re.M | re.S)
 
 
 def blocks():
     found = []
     for doc in DOCS:
-        with open(doc, encoding='utf-8') as f:
+        with open(os.path.join(BUNDLE, doc), encoding='utf-8') as f:
             text = f.read()
         for n, m in enumerate(BLOCK.finditer(text)):
-            found.append((os.path.basename(doc) + '#' + str(n), m.group(1), m.group(2)))
+            found.append((doc + '#' + str(n), m.group(1), m.group(2)))
     return found
 
 

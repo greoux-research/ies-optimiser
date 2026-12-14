@@ -11,26 +11,35 @@ the [IO File Structure](ies-optimiser-io-file-structure.md); the modelling is in
 
 The command is `ies-optimiser`, installed with the package (`python -m ies_optimiser` is the same; in a source checkout, so is `python ies_optimiser.py`).
 
+The command template below uses `CASE.json`, `DIR` and `NEW_DIRECTORY`
+as placeholders.
+
 ```bash
-ies-optimiser CASE.json [name=value ...] [--profile-base DIR]            # solve (unchanged)
+ies-optimiser CASE.json [name=value ...] [--profile-base DIR]
 ies-optimiser validate CASE.json [name=value ...] [--profile-base DIR] [--json]
+ies-optimiser run CASE.json --output NEW_DIRECTORY [name=value ...] [--json]
+ies-optimiser verify NEW_DIRECTORY --json
+ies-optimiser guide
 ies-optimiser schema input
+ies-optimiser schema options
 ies-optimiser schema result
 ies-optimiser --help
 ies-optimiser --version
 ```
 
-- **validate** checks a case completely and writes nothing. It never builds or solves the problem. It checks, in order:
-  - the file and the options;
-  - the structure;
-  - the semantic rules (identifiers, references, topology, profiles and hourly shortfall bounds). Profiles are resolved exactly as a solve resolves them, then read.
-  - Finally, for every generator that supplies heat to a process, it runs the thermodynamics executable (`thermo/sim.bin`) to obtain the cogeneration coefficients. It runs this stage only when a case has such a unit.
+`validate` checks the file and options, input structure, case semantics and
+profile contents. For a generator supplying heat to a process, it also runs
+the installed thermodynamics executable to obtain the cogeneration
+coefficients. Validation exits 0 for valid input and 1 for invalid input.
+It writes no result and does not build the LP. In JSON mode, diagnostics
+have machine-readable codes and paths. `--profile-base` resolves relative
+references in the same way for validation and solving. See [Profiles](#profiles).
 
-  It exits 0 when the case is valid and 1 when it is not. With `--json`, stdout holds exactly one JSON document. Logs and anything else go to stderr.
-- **schema** prints the JSON Schema of the canonical input or of a result. It needs no case and no thermodynamics executable.
-- A first argument that is exactly `validate` or `schema` selects that command; anything else is the solve form's input file. `--profile-base` behaves identically in both solve and validate (see [Profiles](#profiles)).
+`schema` displays the requested schema without a case file. `guide` displays
+the installed modelling protocol. See [run bundles](#installed-guide-and-run-bundles)
+for portable run and verification commands.
 
-`validate --json` prints:
+An illustrative `validate --json` refusal:
 
 ```json
 {
@@ -80,7 +89,7 @@ import ies_optimiser
 canonical = ies_optimiser.to_canonical(ies_optimiser.load_input('datasets/elec-grid/elec-grid.json'))
 ```
 
-A case gives the same result in either format. Only `provenance.input_format` differs.
+Equivalent case formats describe the same optimisation. The result provenance identifies the format and the specific input bytes.
 
 ---
 
@@ -371,10 +380,54 @@ saved metadata without initialising a solver. A replay uses the locally installe
 backend and may return a different equally optimal dispatch. Bundle creation
 requires the packaged thermodynamics executable.
 
-For a battery without inflow, include `"inflow_profile": ""` in the
-case copy used for bundle creation. The current bundle preparation can
-raise a `KeyError` when that field is omitted. Direct validation and
-solve accept its omission.
+This complete one-hour example checks the portable replay workflow. The
+illustrative generator supplies 4 MWh at 3 USD/MWh, so the objective is 12 USD.
+
+<!-- tested -->
+```python
+import json
+from pathlib import Path
+
+import ies_optimiser as ies
+
+case = {
+    'format_version': 1,
+    'demand': {'e': {'iden': 'electricity', 'total': 4, 'l_ns': [0, 0],
+                     'var_cost_ns': 0}, 'x': []},
+    'generator': [{'iden': 'g', 'type': 'elec', 'capacity_factor': 1,
+                   'c_prod': 10, 'fix_cost_prod': 0, 'var_cost_prod': 3,
+                   'var_emis_prod': 0, 'l_prod': [0, 10]}],
+    'flex': [], 'p2x': [],
+}
+Path('one-hour.json').write_text(json.dumps(case), encoding='utf-8')
+bundle = Path('one-hour-bundle')
+ies.save_bundle('one-hour.json', bundle, config=ies.RunConfig(hours=1))
+assert ies.read_bundle(bundle)['outcome'] == 'success'
+inputs = bundle / 'inputs'
+options = json.loads((inputs / 'options.json').read_text(encoding='utf-8'))
+config = ies.RunConfig(**json.loads((inputs / 'config.json').read_text(encoding='utf-8')))
+result = ies.solve(inputs / 'case.json', options=options, config=config)
+assert result.optimal and result.accounting_ok and result.objective == 12
+```
+
+For a battery without inflow, bundle preparation can raise a `KeyError`
+when `inflow_profile` is absent. Direct validation and solving accept its
+omission. Copy the case and referenced profiles into a fresh study directory
+and preserve their relative paths. For example, from a directory holding a
+fresh copy of the synthetic examples:
+
+<!-- tested -->
+```bash
+ies-optimiser validate examples/electricity-storage/case.json --json
+ies-optimiser examples/electricity-storage/case.json
+```
+
+The output is `examples/electricity-storage/case.ies-optimiser.json` beside
+the copied input. Apply identical authorised options to validation and solve.
+Keep the input and profile copies, provenance and output to support direct
+replay. There is no bundle manifest or bundle verification for this path.
+If an empty inflow reference correctly represents the input, use an explicit
+`"inflow_profile": ""` in a separate bundle copy and document the change.
 
 ---
 

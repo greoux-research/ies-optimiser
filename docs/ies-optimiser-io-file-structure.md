@@ -338,7 +338,9 @@ saved KPI. The annual split is available under `annual_cost_usd`.
 
 ---
 
-#### Generators &nbsp;|&nbsp; [Modelling approach →](ies-optimiser-modelling-approach.md#generators)
+#### Generators
+
+See the [generator equations](ies-optimiser-modelling-approach.md#generators).
 
 Generators represent technologies that produce electricity, heat, or both. Dispatchable units (nuclear, coal, CCGT) may use only a capacity factor, while variable renewables (solar, wind) require hourly profiles.
 
@@ -627,6 +629,12 @@ optimal basis and may change at a breakpoint or under degeneracy.
 Confirm a proposed change with a small one-at-a-time bound perturbation
 in a study copy before interpreting it as an investment saving.
 
+
+For a paired scenario comparison, use total system resource cost
+(`system.cost`) and additional demand actually served. The
+[paired hydrogen study](paired-hydrogen-study.md) gives the calculation.
+Keep shortage penalties, pooled allocation, and direct costs per produced
+or delivered unit visible as separate measures.
 
 #### Run options and format-2 floor provenance
 

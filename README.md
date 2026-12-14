@@ -1,96 +1,96 @@
 # IES Optimiser
 
-IES Optimiser (*Integrated Energy Systems Optimiser*) is a linear optimiser-based energy system modelling environment designed to support initial investigations such as options evaluation and trend analysis. It sizes and dispatches generators, storage and Power-to-X processes (electrolysis, desalination, cogeneration heat) over a year of hourly steps. OR-Tools GLOP is the default solver. The Python API also supports CLP through `RunConfig(solver='CLP')`.
+IES Optimiser sizes and dispatches electricity generation, storage and
+Power-to-X in a continuous linear model with hourly chronology. It is designed
+for exploratory capacity planning and scenario comparisons.
 
-- [Modelling Approach](https://github.com/greoux-research/ies-optimiser/blob/main/docs/ies-optimiser-modelling-approach.md)
-- [Setup Guide](https://github.com/greoux-research/ies-optimiser/blob/main/docs/ies-optimiser-setup-guide.md)
-- [IO File Structure](https://github.com/greoux-research/ies-optimiser/blob/main/docs/ies-optimiser-io-file-structure.md)
-- [Inputs, Validation and the Python API](https://github.com/greoux-research/ies-optimiser/blob/main/docs/ies-optimiser-api.md)
-- [Supported Platforms](https://github.com/greoux-research/ies-optimiser/blob/main/docs/support-matrix.md)
-- [Changelog](https://github.com/greoux-research/ies-optimiser/blob/main/CHANGELOG.md)
-- [Baseline Verification](https://github.com/greoux-research/ies-optimiser/blob/main/docs/baseline-verification.md)
+1. Define the study question, scenarios and policy. Gather a case JSON and
+   the hourly profiles it references.
+2. Validate each case and solve it in a fresh directory. Check status,
+   accounting, physical balances and provenance before comparing results.
+3. Report the assumptions, units, solver, limits and commands with the results
+   so another person can repeat the study.
+
+- **Study users** can start with the [synthetic examples](examples/README.md)
+  or the [paired electricity and hydrogen study](docs/paired-hydrogen-study.md).
+- **Modelling assistants** can run `ies-optimiser guide` or read the
+  [packaged study protocol](src/ies_optimiser/assistant-guide.md). When execution
+  is unavailable, the guide identifies what remains to be run.
+- **Developers** can follow the [setup guide](docs/ies-optimiser-setup-guide.md)
+  and [repository instructions](AGENTS.md).
 
 ## Installation
 
-IES Optimiser needs Python 3.11 or later, on Linux x86_64 (glibc 2.28+), macOS (Apple Silicon 11+, Intel 10.15+) or Windows x86_64. Wheels include the compiled thermodynamics executable; no compiler is needed.
-
-Install it from PyPI into a fresh virtual environment:
+Use Python 3.11 or later and check the [platform targets](docs/support-matrix.md).
+In an active virtual environment, install the published package from PyPI:
 
 ```bash
-python3 -m venv ies-optimiser-env
-source ies-optimiser-env/bin/activate          # Windows: ies-optimiser-env\Scripts\activate
 python -m pip install ies-optimiser
+ies-optimiser --version
 ```
 
-To install a wheel file or a development checkout instead, see the [Setup Guide](https://github.com/greoux-research/ies-optimiser/blob/main/docs/ies-optimiser-setup-guide.md).
+Install a supplied wheel or the accepted source checkout to use unreleased
+features described in the [changelog](CHANGELOG.md). The setup guide covers
+both paths. Wheels include the thermodynamics executable.
 
-## Use
+## Run a study
 
-A synthetic demonstration case (a solar, gas and battery system; MIT-licensed, like the code) is in the repository's [`examples/`](https://github.com/greoux-research/ies-optimiser/tree/main/examples) folder, with a thermally coupled Power-to-X case beside it; `python tools/build_examples.py` regenerates both in a checkout. From a directory holding a copy of `examples/`:
+Inspect `ies-optimiser --help` and `ies-optimiser schema input`, `schema options`
+and `schema result` for the installed version. Keep case fields, run options
+and Python `RunConfig` settings separate. GLOP is the default. The accepted
+source checkout supports CLP through `RunConfig(solver="CLP")` in Python.
+
+From a directory containing a fresh copy of the repository's `examples/`:
 
 <!-- tested -->
 ```bash
-ies-optimiser validate examples/electricity-storage/case.json      # check without solving
+ies-optimiser validate examples/electricity-storage/case.json --json
 ies-optimiser examples/electricity-storage/case.json carbon-constraint=150
-# -> examples/electricity-storage/case.ies-optimiser.carbon-constraint_150.0.json
 ```
+
+The direct command writes a result beside the case copy. To read results
+programmatically, use the Python API:
 
 <!-- tested -->
 ```python
 import ies_optimiser
 
 result = ies_optimiser.solve('examples/power-to-x-thermal/case.json')
-if result.optimal and result.accounting_ok:
-    print(result.document['system']['cost'])               # USD per year
+assert result.optimal and result.accounting_ok, result.status
+print(result.document['system']['cost'])  # USD for the modelled year
 ```
 
-`ies-optimiser --help` lists the commands and all run options; `ies-optimiser schema input` prints the JSON Schema of an input.
+For a portable record, use `ies-optimiser run` with a new output directory,
+then `ies-optimiser verify`. Bundle verification checks integrity and saved
+consistency. Use independent balance and cost checks before interpreting
+the results. If a battery omits `inflow_profile` and bundle creation fails,
+validate and solve a fresh case copy directly. See the [API guide](docs/ies-optimiser-api.md)
+for bundle limits, diagnostics, options and replay.
 
-To require at least 90% of each hour's final electricity demand to be served:
+## Compare and interpret
 
-```bash
-ies-optimiser examples/electricity-storage/case.json hourly-coverage-floor=0.9
-```
+Use matching inputs, electricity service and policy when comparing scenarios.
+Different solver builds can produce different equally optimal dispatches.
+Check units, capacity limits, shortage, emissions and resource cost before
+interpreting the mix. The [modelling guide](docs/ies-optimiser-modelling-approach.md)
+and [file reference](docs/ies-optimiser-io-file-structure.md) explain the model
+and result fields.
 
-The floor also accepts a CSV path or comma-separated list (values in `[0, 1]`
-used as given). See the [API guide](https://github.com/greoux-research/ies-optimiser/blob/main/docs/ies-optimiser-api.md#hourly-electricity-coverage-floor)
-for path resolution and diagnostics.
+The checkout includes [illustrative datasets](datasets/README.md), independent
+balance checks, a comparator and four analysis tools in `tools/`.
+`product_costs.py` reports direct cost per produced or delivered unit.
+`cost_allocation.py` shows dedicated and shared allocations.
+`storage_flows.py` reports flows and losses with simultaneous cycling removed.
+`capacity_bounds.py` checks limits against the original input and presents
+available reduced costs. The installed package does not include these
+checkout tools, example inputs or datasets. The `results/` archive retains the
+original model assumptions and provenance. [Verification history](docs/baseline-verification.md).
 
-For a portable, checked record of a run, choose a new directory:
+## Licence and citation
 
-```bash
-ies-optimiser validate examples/electricity-storage/case.json --json
-ies-optimiser run examples/electricity-storage/case.json --output runs/my-study --json
-ies-optimiser verify runs/my-study --json
-```
+The code, thermodynamics sources and synthetic examples use the MIT licence.
+See the [dataset licence and sources](datasets/README.md) for the illustrative
+profiles. [Report an issue](https://github.com/greoux-research/ies-optimiser/issues).
 
-`ies-optimiser guide` prints the modelling workflow shipped with the installed
-package. `ies-optimiser schema options` prints the run-options schema. The run
-bundle keeps the source case, consumed profiles, replay inputs, native result
-and hashes; verification checks saved evidence without rerunning the solver.
-
-## Licence and data
-
-The code, the thermodynamics sources and the synthetic examples are under the MIT licence. The illustrative datasets in [`datasets/`](https://github.com/greoux-research/ies-optimiser/tree/main/datasets) are not part of the installed package: their hourly profiles are derived from Renewables.ninja and licensed CC BY-NC 4.0.
-
-Report problems at https://github.com/greoux-research/ies-optimiser/issues.
-
-## Repository
-
-- **src/ies_optimiser** — the package: the API, the input and result models, their JSON Schemas, the command line, and the model; **thermo** — the C++ thermodynamics sources, built into the package by CMake; **ies_optimiser.py** — a launcher for `python ies_optimiser.py ...` in a checkout.
-- **examples** — the synthetic cases. **datasets** contains four illustrative island cases (`tools/build_datasets.py`). **results** contains historical results with their original provenance.
-- **tests** — the development suite. **tests_installed** runs against installed wheels. **tools** includes builders, independent checks, a comparator, the scenario runner and reporting tools. The scenario runner writes to the ignored **runs** folder.
-
-Run the reporting tools from a source checkout. `product_costs.py` values
-inputs at hourly balance duals and distinguishes produced and delivered
-units. `cost_allocation.py` shows how dedicated and shared costs can be
-allocated alongside the saved pooled accounts. `storage_flows.py` shows
-the effect of removing simultaneous cycling on reported flows, losses and
-surplus. `capacity_bounds.py` pairs a result with its original case to
-show active capacity bounds and available reduced costs.
-
-Every result carries a `provenance` block recording the code, the digests of the input and of each profile it references, the options applied, and the solver and environment that produced it, and a `system.checks` block recording whether its balances and accounts reconcile. Results are reproducible only against a recorded environment: a different solver build may settle on a different vertex of the same optimal face, so hourly dispatch and surplus can differ between equally optimal results.
-
-## How to cite IES Optimiser
-
-Gréoux Research (2024). IES Optimiser: a linear optimiser-based integrated energy system modelling environment. https://github.com/greoux-research/ies-optimiser
+Gréoux Research (2024). *IES Optimiser: a linear optimiser-based integrated
+energy system modelling environment.* [Project repository](https://github.com/greoux-research/ies-optimiser)

@@ -117,6 +117,16 @@ def test_entry_points(tmp_path, how):
     assert out.returncode == 0 and out.stdout.strip() == 'ies-optimiser ' + ies_optimiser.__version__
     out = run(cmd + ['schema', 'input'], tmp_path)
     assert out.returncode == 0 and json.loads(out.stdout)['x-ies-optimiser-format'] == {'kind': 'input', 'version': 1}
+    for kind in ('input', 'options', 'result'):
+        shown = run(cmd + ['schema', kind], tmp_path)
+        assert shown.returncode == 0 and shown.stderr == ''
+        with open(schemas.path(kind), encoding='utf-8') as resource:
+            assert shown.stdout == resource.read()
+    shown = run(cmd + ['guide'], tmp_path)
+    assert shown.returncode == 0 and shown.stderr == ''
+    with open(os.path.join(PACKAGE, 'assistant-guide.md'), encoding='utf-8') as resource:
+        assert shown.stdout == resource.read()
+    assert 'Preparation only' in shown.stdout and 'Direct solve on a fresh copy' in shown.stdout
     assert run(cmd, tmp_path).returncode == 1
     assert list(tmp_path.iterdir()) == []
 

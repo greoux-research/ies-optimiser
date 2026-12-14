@@ -1,6 +1,6 @@
 # Releasing IES Optimiser
 
-> **Current verification status (2026-09-27):** `2026.9.0` is published on PyPI. Before release, every platform and Python version above was built and tested on GitHub for its commit, `c23fd8b`; after release, it was installed from PyPI and tested on all four platforms, with Python 3.11 and 3.14. See [Baseline Verification](baseline-verification.md).
+> **Historical release verification (2026-09-27):** `2026.9.0` is published on PyPI. Before release, each configured platform and Python version was built and tested on GitHub for its commit, `c23fd8b`; after release, it was installed from PyPI and tested on all four platforms, with Python 3.11 and 3.14. See [Baseline Verification](baseline-verification.md).
 
 Releases are published to PyPI by `.github/workflows/release.yml` with PyPI Trusted Publishing (OpenID Connect): no API token exists anywhere. A release is one tagged commit on `main`; one workflow run builds its wheels and sdist, tests them on every supported platform and Python, uploads **those same files** to TestPyPI, verifies installation from TestPyPI, and — for a final version, after manual approval — uploads them to PyPI and verifies installation from PyPI.
 

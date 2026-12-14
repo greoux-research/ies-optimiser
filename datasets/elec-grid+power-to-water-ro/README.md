@@ -5,7 +5,11 @@ The same electricity system plus reverse osmosis (3.5 kWh/m³) and water storage
 Input: [elec-grid+power-to-water-ro.json](elec-grid+power-to-water-ro.json); profiles: `dmnd.csv`, `solr.csv`, `wind.csv`.
 See [case conventions and running instructions](../README.md).
 
-## Illustrative results
+## September 2026 archived results
+
+These figures retain the assumptions and reporting conventions of the
+[September 2026 archive](../../results/elec-grid-2026-09-26/). For current
+execution instructions, see the [dataset guide](../README.md).
 
 | Capacity / electricity generation | Base (MW / GWh) | Capped (MW / GWh) |
 |---|---:|---:|

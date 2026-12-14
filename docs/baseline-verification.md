@@ -2434,3 +2434,44 @@ Pydantic 2.13.5 on macOS 27.2.1 arm64. The fixture hash matched
 before and after the run. The Phase 10 evidence packet records
 all three wheel runs and the owner gate is ready for independent
 review.
+
+## Phase 11 r1 — documentation and AI-assisted study readiness (2026-12-14)
+
+The starting point was accepted Phase 10 at `3214191`. Its candidate
+matrix and evidence checksums verified. Phase 11 updates the user and
+developer documentation, installed modelling guide, CLI help and
+documentation tests. The example generator changed only its README
+template. Isolated regeneration changed only that README and reproduced
+all three schemas exactly. The owner-designated fixture and historical
+results remain byte-identical.
+
+The paired capped electricity and hydrogen cases were rerun with
+installed wheels in separate study copies. Both were optimal with
+valid accounting and passed the independent invariant checker.
+The final rerun matched the Phase 10 default GLOP numerical payloads.
+Both cases served 5,690,000 MWh of primary electricity, with the
+carbon cap binding and annual reliability ceiling slack. The
+USD 14,158,650.246793032 annual resource cost difference divided
+by 3,983,000 kg of additional hydrogen delivered gives
+USD 3.5547703356246627/kg. The wind and battery upper bounds
+and coal lower bound were active in both cases.
+
+The authoring controls distinguished missing demand data from a
+valid but infeasible case. Bundle preparation with absent
+`inflow_profile` still raises the recorded `KeyError`. The user
+guide documents the tested direct-solve workflow, including the
+absence of bundle-integrity evidence in that workflow.
+
+The development suite passed 872, with 10 existing skips for the absent
+standalone `thermo/sim.bin`. Mypy, the documentation checks and the fresh
+isolation checks passed. The final wheel passed all 53 installed tests,
+including the three numerical fixtures and the portable replay example.
+Native inspection passed. The current guide and schemas match the
+installed output. Phase 11 local artifact verification used macOS arm64.
+
+The evidence packet is under `runs/evidence/phase-11-r1/`. The owner
+handoff for a fresh checkout session and a distinct installed-only
+session is under `runs/candidate-p11-r1/handoff/`. Both scorecards
+remain untested. The technical probes above were run in the authoring
+session. Independent fresh-session evidence remains the Phase 11
+readiness blocker.

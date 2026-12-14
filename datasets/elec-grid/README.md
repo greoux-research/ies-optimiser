@@ -5,7 +5,11 @@ Electricity supply and battery storage, serving 5.69 TWh/year.
 Input: [elec-grid.json](elec-grid.json); profiles: `dmnd.csv`, `solr.csv`, `wind.csv`.
 See [case conventions and running instructions](../README.md).
 
-## Illustrative results
+## September 2026 archived results
+
+These figures retain the assumptions and reporting conventions of the
+[September 2026 archive](../../results/elec-grid-2026-09-26/). For current
+execution instructions, see the [dataset guide](../README.md).
 
 | Capacity / electricity generation | Base (MW / GWh) | Capped (MW / GWh) |
 |---|---:|---:|

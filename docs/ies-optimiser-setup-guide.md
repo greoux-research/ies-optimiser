@@ -21,11 +21,11 @@ A wheel (`ies_optimiser-<version>-py3-none-<platform>.whl`) holds the package an
 ```bash
 python3 -m venv ies-optimiser-env
 source ies-optimiser-env/bin/activate            # Windows: ies-optimiser-env\Scripts\activate
-python -m pip install ./ies_optimiser-2026.9.0-py3-none-macosx_11_0_arm64.whl
+python -m pip install /path/to/ies_optimiser-VERSION-py3-none-PLATFORM.whl
 ies-optimiser --version
 ```
 
-pip installs the wheel's dependencies from PyPI. Use the wheel built for your platform; pip refuses one that is not.
+Substitute the actual local wheel path. pip installs the wheel's dependencies from PyPI. Choose the wheel built for your platform.
 
 ---
 
@@ -50,13 +50,15 @@ After a change to `thermo/*.cpp`, run the install command again to rebuild the e
 IES Optimiser takes one mandatory argument and any number of options:
 
 1. The first argument is a [JSON](https://en.wikipedia.org/wiki/JSON) file (referred to as `input.json`) describing the integrated energy system optimisation problem.
-2. Any further arguments are `name=value` options. Two are recognised:
+2. Further `name=value` arguments set run options:
    - `carbon-constraint` — an emissions budget in kg CO₂eq per MWh of **primary annual electricity demand**. The budget is that figure multiplied by `demand.e.total`; it is not a limit on the emission intensity of generation, and the electricity consumed by Power-to-X processes does not enlarge it. Any finite value, including a negative (net-removal) target.
    - `non-served-power-constraint` — an upper bound on annual unserved **electricity**, as a fraction of `demand.e.total`, in `[0, 1]`. `0.05` means 5%. It *permits* shortfall up to that share; it does not require any. There is no equivalent annual bound for the other commodities — see `l_ns` in the [IO file structure](ies-optimiser-io-file-structure.md).
 
+   - `hourly-coverage-floor` — a minimum served share in each hour. See the [API guide](ies-optimiser-api.md#hourly-electricity-coverage-floor) for scalar, CSV and inline values.
+
    Options are checked before the input is read. An unknown name (`carbon-contraint=50`), an argument without `=` (`carbon-constraint 50`), a missing or non-numeric value, NaN or infinity, a value outside its range, or an option given twice is refused: IES Optimiser prints the reason and exits with status 1 without solving or writing anything. A misspelt option used to be accepted and ignored, silently removing the constraint it named.
 
-The output is written beside the input as `input.ies-optimiser.json` (only the file name's final `.json` is replaced, so directory names are left alone), with one `.name_value` segment appended for each option in the order given, and is structured identically to the input with the results filled in. **The output path is derived from the input path**, so running a case whose input sits in `datasets/` writes its result into that dataset's directory. Nothing is ever written inside the installed package. To keep results out of the datasets, copy the input into a working directory first, or use `tools/run_cases.sh`, which copies each input into a run directory under the ignored `runs/` folder.
+The output is written beside the input as `input.ies-optimiser.json` (only the file name's final `.json` is replaced, so directory names are left alone), with one `.name_value` segment appended for each option in the order given, and contains the result format and provenance. **The output path is derived from the input path**, so running a case whose input sits in `datasets/` writes its result into that dataset's directory. Nothing is ever written inside the installed package. To keep results out of the datasets, copy the input into a working directory first, or use `tools/run_cases.sh`, which copies each input into a run directory under the ignored `runs/` folder.
 
 A run that does not reach an optimal solution still writes a file, with the input values echoed back, `solver.stat_succ` at 0 and `solver.stat_status` naming the reason. Check the status before reading a result.
 
@@ -89,20 +91,28 @@ ies-optimiser examples/electricity-storage/case.json carbon-constraint=150 non-s
 python -m ies_optimiser schema input
 ```
 
-`ies-optimiser validate` runs every check a solve runs before building the problem — including reading the profiles and, for units that supply heat, running the thermodynamics executable — writes nothing, and with `--json` prints one JSON document with structured diagnostics. `ies-optimiser schema input|result` prints a JSON Schema. [Inputs, Validation and the Python API](ies-optimiser-api.md) describes the input formats, the diagnostics and the Python API.
+`ies-optimiser validate` runs every check a solve runs before building the problem — including reading the profiles and, for units that supply heat, running the thermodynamics executable — writes nothing, and with `--json` prints one JSON document with structured diagnostics. Use `ies-optimiser schema input`, `schema options` or `schema result` to print the corresponding JSON Schema. [Inputs, Validation and the Python API](ies-optimiser-api.md) describes the input formats, the diagnostics and the Python API.
 
-To re-solve the bundled datasets into a separate run directory, with the IES Optimiser installed in a given Python, and compare a result with the current verified one:
+To compare accepted runs, use the same input profiles, options and environment.
+The checkout-only example below uses placeholders for the installed Python and
+a compatible saved reference result. Use a fresh run directory.
 
 ```bash
-PYTHON=/path/to/venv/bin/python tools/run_cases.sh runs/mycheck
-tools/compare_outputs.py runs/mycheck/med-base.ies-optimiser.json results/elec-grid-2026-09-26/med-base.ieso.json
+PYTHON=/path/to/venv/bin/python bash tools/run_cases.sh runs/mycheck
+python tools/compare_outputs.py runs/mycheck/med-base.ies-optimiser.json /path/to/compatible/med-base.ies-optimiser.json
 ```
 
-The current verified results, with provenance, are under `results/`. The
-pre-correction results they were verified against are kept in Git history,
-not in the checkout; [Baseline Verification](baseline-verification.md#where-the-historical-results-are)
-gives the commit, their checksums and the `git show` command that retrieves
-them. Compare against one with `--legacy`.
+`results/` contains September 2026 archival output. Its assumptions predate
+the accepted changes, including the coupled extraction constraint. For
+current paired reporting see the [electricity and hydrogen study](paired-hydrogen-study.md).
+See [verification history](baseline-verification.md) for historical comparison
+commands and environment details.
+
+If validation reports a missing profile, check the exact referenced path and
+recover the supplied file. If an optimal solution is unavailable or accounting
+fails, retain the result status and diagnostics and review the study inputs.
+The [API guide](ies-optimiser-api.md#installed-guide-and-run-bundles) gives a
+direct-solve fallback and the available bundle checks.
 
 ---
 

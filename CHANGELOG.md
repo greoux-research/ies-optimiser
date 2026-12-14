@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- Strengthen independent result checking and qualify opt-in CLP through the
+  Python API while keeping GLOP as the default.
+- Limit cogeneration steam extraction by turbine inlet throughput and optional
+  steam share. Validate opening stock in open storage horizons.
+- Report direct and allocated product costs, adjusted storage flows and
+  capacity bounds with available reduced costs.
+- Reconcile the guides with the accepted behaviour, add a reproducible
+  electricity and hydrogen comparison, and expand the installed study guide
+  and its verification.
+- Outstanding compatibility limit: current results carry optional fields,
+  including capacity reduced costs, that the result schema shipped with
+  v2026.10.1 rejects. Current results still report `result_format_version: 2`.
+  The result format version decision is deferred to the release.
+
 ## 2026.10.1 — released
 
 - Add a modelling guide available from an installed package with
