@@ -2247,3 +2247,37 @@ did not rerun the annual solver or change distribution files.
 
 The review packet is under `runs/evidence/phase-06-r1/`. The standalone
 report's reference manifest is `runs/candidate-p06-r1/reference-matrix.md`.
+
+## 2026-12-14 — Phase 07 derived storage flow report
+
+The clean starting commit `a9ef247` contains the accepted Phase 06
+report. Its manifest points to the frozen Phase 04 numerical matrix.
+Phase 07 adds a read-only storage report with separate raw and adjusted
+charge, discharge, throughput, losses and electricity surplus. For each
+store and hour, it removes `u = min(c, d/η)` from charge and `ηu` from
+discharge. Their effects on stored energy cancel under the symmetric
+efficiency convention. Surplus increases by `(1 − η)u`. At efficiency
+0.81, the 10 MWh and 8.1 MWh hand case reports zero adjusted flows and
+1.9 MWh of extra surplus. Tiny negative flow residues are handled
+separately from avoided cycle losses. The adjusted view omits total
+electricity-equivalent output, allocations and KPIs.
+
+The eight published dispatches span 347.047907 to 11,092.782252 MWh
+of avoided apparent losses, both extrema in the RO cases. The audit
+also covered all eleven frozen local results. Across both groups it
+checked 157,680 hourly store transitions. Every adjusted charge and
+discharge pair has at least one exactly zero side, and a second application
+leaves the adjusted flows and surplus exactly identical. The largest
+adjusted storage transition residual is 1.63e-11 MWh rounded up, and the
+largest electricity-balance residual is 2.56e-13 MWh. The hourly audit
+used hashed demand profiles, checked closure and rating and recomputed
+resource cost and emissions from the unchanged dispatch and capacities.
+All published and frozen file hashes verified after reporting.
+
+The focused suite passed 43 tests. The full suite passed 850 with
+10 existing skips for the standalone `thermo/sim.bin`. Type, generated
+schema, example and whitespace checks passed. The existing independent
+checker passed all eleven frozen results. No annual solve or package
+build was needed. The review packet and report-only reference manifest
+are under `runs/evidence/phase-07-r1/` and
+`runs/candidate-p07-r1/reference-matrix.md`.

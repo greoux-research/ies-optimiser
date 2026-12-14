@@ -250,6 +250,35 @@ $$
 
 The bundled datasets mostly use $\text{soc}_\text{ini} = 0.5$, a half-full store. The efficiency must satisfy $0 < r_\text{strg} \le 1$: a value above one would create energy in every cycle.
 
+##### Optional storage flow report
+
+`python tools/storage_flows.py RESULT.ies-optimiser.json` shows raw and
+adjusted totals for grid charge, discharge, throughput (charge plus
+discharge), storage conversion losses and electricity surplus. Use
+`--json` for the separate hourly arrays.
+
+For round-trip efficiency $\eta$, simultaneous grid charge $c$ and
+discharge $d$ contain a cycle of size $u = \min(c, d/\eta)$.
+The adjusted flows are $c - u$ and $d - \eta u$. The changes in
+Equation 13 cancel because $\sqrt{\eta}u = \eta u / \sqrt{\eta}$.
+Both flows decrease or stay the same, preserving the power limits.
+Stored energy, natural inflow and spill retain their saved values.
+The removed cycle consumed $(1-\eta)u$ of grid electricity, so each
+hour's electricity surplus increases by that amount across all stores.
+For example, 10 MWh charged and 8.1 MWh discharged at efficiency 0.81
+become zero grid flows and 1.9 MWh of extra surplus. Tiny negative
+solver flow residues within the report's roundoff tolerance are set to
+zero and their effect on surplus is listed separately.
+
+The substitution works because additional surplus is allowed at zero
+cost and the grid storage flows carry no operating or throughput charge.
+A binding surplus limit, a surplus objective term or flow-dependent
+constraints or costs would require a separate check of feasibility
+and objective value. The report leaves the saved solver flows, duals,
+generation, states and economics intact. Its adjusted view omits
+electricity-equivalent output, allocations and KPIs, which depend on
+the original net storage flows.
+
 ---
 
 #### PtX processes
