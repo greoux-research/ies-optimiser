@@ -2475,3 +2475,8 @@ session is under `runs/candidate-p11-r1/handoff/`. Both scorecards
 remain untested. The technical probes above were run in the authoring
 session. Independent fresh-session evidence remains the Phase 11
 readiness blocker.
+
+The study brief (`AI-study-brief.md`) and reviewer scorecard
+(`AI-review-scorecard.md`) are preserved in Git at commit
+`ddc3ec6b267766189fef35ea3331e14d3c114136` under
+`next-ieso/IES-Optimiser-Prompts-v2.3/`.
