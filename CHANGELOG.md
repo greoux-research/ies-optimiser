@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2026.12.0
 
 - Strengthen independent result checking and qualify opt-in CLP through the
   Python API while keeping GLOP as the default.
@@ -11,10 +11,12 @@
 - Reconcile the guides with the accepted behaviour, add a reproducible
   electricity and hydrogen comparison, and expand the installed study guide
   and its verification.
-- Outstanding compatibility limit: current results carry optional fields,
-  including capacity reduced costs, that the result schema shipped with
-  v2026.10.1 rejects. Current results still report `result_format_version: 2`.
-  The result format version decision is deferred to the release.
+- Results retain `result_format_version: 2` and add optional fields such as
+  capacity reduced costs. Validators using the schema shipped with `2026.10.1`
+  can reject these fields. Use `ies-optimiser schema result` from `2026.12.0`
+  to validate results from this release.
+- Portable bundle creation still requires an explicit `inflow_profile` for
+  batteries. Cases that omit it can be validated and solved directly.
 
 ## 2026.10.1 — released
 
